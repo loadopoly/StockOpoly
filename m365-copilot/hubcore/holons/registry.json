@@ -1,0 +1,135 @@
+{
+    "hub":  "HubCore",
+    "kernel":  "x_hubcore",
+    "appId":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e",
+    "description":  "Holons registered with Holon Hub. Maintained by Register-HolonHub.ps1 registration scripts; one entry per holon_id.",
+    "updatedAtUtc":  "2026-11-23T20:40:56.7075229Z",
+    "holons":  [
+                   {
+                       "holon_id":  "x_deepmap",
+                       "name":  "DeepMap - Agent 365 Identity \u0026 Provisioning Holon",
+                       "version":  "1.1.0",
+                       "capabilities":  [
+                                            "agent365.identity-lifecycle"
+                                        ],
+                       "operations":  [
+                                          "control-plane",
+                                          "locate-sources",
+                                          "describe-objects",
+                                          "inventory",
+                                          "audit-connections",
+                                          "propagate",
+                                          "gate",
+                                          "surrogate-audit",
+                                          "resolve-markov",
+                                          "sanitize",
+                                          "classify-binding",
+                                          "bundle",
+                                          "fixture",
+                                          "anchors",
+                                          "seal-anchor",
+                                          "simulate",
+                                          "plan",
+                                          "provision",
+                                          "run"
+                                      ],
+                       "agentSkillFolder":  "skills/x-deepmap",
+                       "manifestPath":  "m365-copilot/deepmap/holon.json",
+                       "entrypoint":  "holon/x_deepmap.py",
+                       "events":  {
+                                      "publishes":  [
+                                                        "identity.metadata.retrieved",
+                                                        "identity.inventory.normalized",
+                                                        "oauth.propagation.built",
+                                                        "surrogate.credential.scanned",
+                                                        "surrogate.quarantined",
+                                                        "audit.surrogates.built",
+                                                        "config.placeholders.sanitized",
+                                                        "binding.classified",
+                                                        "binding.executable-chain.detected",
+                                                        "binding.bundle.sealed",
+                                                        "binding.bundle.blocked",
+                                                        "fixture.synthetic.generated",
+                                                        "credential.anchors.extracted",
+                                                        "credential.anchors.vaulted",
+                                                        "credential.anchor.sealed",
+                                                        "credential.quarantine.required",
+                                                        "provisioning.plan.created",
+                                                        "provisioning.approval.requested",
+                                                        "simulation.completed",
+                                                        "governance.policy.applied",
+                                                        "surrogates.dissociated",
+                                                        "admin.objects.resolved",
+                                                        "holon.run.completed"
+                                                    ],
+                                      "consumes":  [
+                                                       "manifest.changed",
+                                                       "dataset.updated",
+                                                       "model.updated"
+                                                   ]
+                                  },
+                       "dependencies":  [
+                                            "x_hubcore"
+                                        ],
+                       "contentSha256":  "f79dd04f4ae0b60c7da2376ba769587115b1b40e2dec7e272f224a230f324e4f",
+                       "packageVersion":  "1.0.18",
+                       "registeredAtUtc":  "2026-11-23T20:40:53.2534294Z"
+                   },
+                   {
+                       "holon_id":  "x_osq",
+                       "name":  "x_OSQ - Order, Sales, Quote \u0026 Intelligent Forecast Governance Holon",
+                       "version":  "2.2.1",
+                       "capabilities":  [
+                                            "osq.forecast-intake",
+                                            "osq.forecast-cleansing",
+                                            "osq.quipu-intelligence",
+                                            "osq.forecast-governance",
+                                            "osq.by-transformation",
+                                            "osq.integration-connectors"
+                                        ],
+                       "operations":  [
+                                          "intake-normalize",
+                                          "forecast-cleanse",
+                                          "quipu-curate",
+                                          "governance-gate",
+                                          "by-transform",
+                                          "sync-connectors",
+                                          "run-all"
+                                      ],
+                       "agentSkillFolder":  "skills/x-osq",
+                       "manifestPath":  "m365-copilot/osq/holon.json",
+                       "entrypoint":  "holon/x_osq.py",
+                       "events":  {
+                                      "publishes":  [
+                                                        "osq.intake.normalized",
+                                                        "osq.forecast.cleansed",
+                                                        "osq.delta.detected",
+                                                        "osq.quipu.curated",
+                                                        "osq.overforecast.suppressed",
+                                                        "osq.sku.substituted",
+                                                        "osq.governance.approved",
+                                                        "osq.emergency_brake.tripped",
+                                                        "osq.approval.requested",
+                                                        "osq.blueyonder.transformed",
+                                                        "osq.connector.exported",
+                                                        "osq.sap.reservations.synced",
+                                                        "osq.pipeline.completed"
+                                                    ],
+                                      "consumes":  [
+                                                       "cpq.quote.accepted",
+                                                       "sfdc.opportunity.won",
+                                                       "sap.order.booked",
+                                                       "quipu.calibration.updated"
+                                                   ]
+                                  },
+                       "dependencies":  [
+                                            "x_hubcore",
+                                            "quipu-observer",
+                                            "gard-marketplace"
+                                        ],
+                       "contentSha256":  "91cb9a653880af9a37469c032b51ee274804d6860301a4eeb51bada64f5d2376",
+                       "packageVersion":  "1.0.19",
+                       "registeredAtUtc":  "2026-11-23T20:40:56.7075229Z"
+                   }
+               ]
+}
