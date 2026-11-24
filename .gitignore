@@ -1,0 +1,6 @@
+# Tool runtimes and generated output
+.tools/
+logs/
+node_modules/
+__pycache__/
+*.pyc
