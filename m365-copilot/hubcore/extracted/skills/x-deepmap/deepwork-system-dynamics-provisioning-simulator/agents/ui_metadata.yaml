@@ -1,0 +1,4 @@
+interface:
+  display_name: "DeepWork System Dynamics Provisioning Simulator"
+  short_description: "Compile DeepWork maps into safe executable provisioning simulations"
+  brand_color: "#0078D4"

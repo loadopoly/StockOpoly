@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 OAuth Propagation Surrogate"
+  short_description: "Generate safe OAuth presentation objects and blocked-operation handoffs"
+  brand_color: "#0078D4"

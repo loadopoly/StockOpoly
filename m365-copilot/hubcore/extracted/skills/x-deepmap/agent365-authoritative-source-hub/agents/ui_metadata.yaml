@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 Authoritative Source Hub"
+  short_description: "Source catalog for Agent 365, Entra, OAuth, Work IQ, MCP, and DeepWork evidence"
+  brand_color: "#0078D4"

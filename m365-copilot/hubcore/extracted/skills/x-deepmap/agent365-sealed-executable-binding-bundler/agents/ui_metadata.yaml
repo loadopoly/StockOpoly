@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 Sealed Executable Binding Bundler"
+  short_description: "Bundle verified vault, MCP, endpoint, and authorization references for controlled runtime execution"
+  brand_color: "#D13438"

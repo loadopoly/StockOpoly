@@ -1,0 +1,2 @@
+# Bundle schema
+Required sections: tenantId, environmentId, authorization (clientId, servicePrincipalId, resourceServicePrincipalId, audience, scopes/roles, consentEvidence), vaultBinding (referenceType, referenceId, enabled, owner, key/version metadata), mcp (registrationId, canonicalUrl, registryEvidence, transport, auth type, expectedTools), runtime (identityId, operations, approvalReference, notBefore, expiresAt, oneTimeUse), integrity (sha256, detachedSignatureReference). References only, never credential values.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "DeepWork Agent 365 Unified Control Plane"
+  short_description: "Discover, provision, verify, and map the DeepWork Agent 365 control plane"
+  brand_color: "#0078D4"

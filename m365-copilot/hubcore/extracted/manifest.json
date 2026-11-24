@@ -1,0 +1,39 @@
+{
+    "version":  "1.0.19",
+    "id":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e",
+    "developer":  {
+                      "name":  "Gard, Adam",
+                      "websiteUrl":  "https://go.microsoft.com/fwlink/?linkid=2352565",
+                      "privacyUrl":  "https://go.microsoft.com/fwlink/?linkid=2352672",
+                      "termsOfUseUrl":  "https://go.microsoft.com/fwlink/?linkid=2352672"
+                  },
+    "name":  {
+                 "short":  "HubCore",
+                 "full":  "HubCore"
+             },
+    "description":  {
+                        "short":  "Built using Microsoft Copilot Agent Builder",
+                        "full":  "Drives Holon Hub operations"
+                    },
+    "icons":  {
+                  "outline":  "outline.png",
+                  "color":  "color.png"
+              },
+    "accentColor":  "#E0F6FC",
+    "validDomains":  [
+                         "*.botframework.com",
+                         "*.*.botframework.com",
+                         "copilotstudio.microsoft.com",
+                         "copilotstudio.preview.microsoft.com"
+                     ],
+    "$schema":  "https://developer.microsoft.com/en-us/json-schemas/teams/v1.28/MicrosoftTeams.schema.json",
+    "manifestVersion":  "1.28",
+    "copilotAgents":  {
+                          "declarativeAgents":  [
+                                                    {
+                                                        "id":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e.gpt.3dd778fb-a964-486a-a6fe-404db67bba79",
+                                                        "file":  "declarativeAgent_0.json"
+                                                    }
+                                                ]
+                      }
+}

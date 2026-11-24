@@ -1,0 +1,7 @@
+{
+  "tenantId": "<YOUR_TENANT_ID>",
+  "environmentId": "<YOUR_ENV_ID>",
+  "entra": { "clientId": "<YOUR_CLIENT_ID>", "servicePrincipalId": "<YOUR_SP_ID>", "clientSecret": "${CLIENT_SECRET}" },
+  "oauth": { "connectionReferenceId": "<YOUR_ENTRA_OAUTH_REFERENCE_ID>" },
+  "mcp": { "registrationId": "<YOUR_TEAMS_MCP_REGISTRATION_ID>", "endpoint": "<YOUR_TEAMS_MCP_URL>" }
+}

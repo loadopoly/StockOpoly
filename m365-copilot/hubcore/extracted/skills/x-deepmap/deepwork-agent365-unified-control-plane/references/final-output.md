@@ -1,0 +1,2 @@
+# Final output
+Include only authoritative values in the fill-in block: WORK_IQ_REGISTRATION_STATE, AGENT365_ENVIRONMENT_ID, ENTRA_CLIENT_ID, ENTRA_APPLICATION_OBJECT_ID, ENTRA_SERVICE_PRINCIPAL_ID, OAUTH_VAULT_REFERENCE_ID, TEAMS_MCP_REGISTRATION_ID/URL, CALENDAR_MCP_REGISTRATION_ID/URL, ODSP_MCP_REGISTRATION_ID/URL. Valid statuses: verified, not-registered, permission-blocked, connector-unavailable, ambiguous, placeholder, unresolved, not-applicable.

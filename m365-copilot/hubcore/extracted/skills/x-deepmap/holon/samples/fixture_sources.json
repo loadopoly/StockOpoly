@@ -1,0 +1,11 @@
+{
+  "sourceRoot": "m365-copilot/deepmap",
+  "objects": [
+    { "sourceId": "deepmap:tenant", "kind": "tenant", "logicalName": "deepwork-tenant", "environment": null, "workload": null, "evidenceReference": "holon/samples/proposal.json" },
+    { "sourceId": "deepmap:env", "kind": "environment", "logicalName": "DeepWork Agent 365", "environment": "deepwork", "workload": null, "evidenceReference": "holon/samples/proposal.json" },
+    { "sourceId": "deepmap:app", "kind": "application", "logicalName": "DeepWork MoE", "environment": "deepwork", "workload": "entra", "evidenceReference": "holon/samples/proposal.json" },
+    { "sourceId": "deepmap:sp", "kind": "servicePrincipal", "logicalName": "DeepWork MoE", "environment": "deepwork", "workload": "entra", "evidenceReference": "holon/samples/proposal.json" },
+    { "sourceId": "deepmap:oauth", "kind": "oauthReference", "logicalName": "deepwork_OAuthPluginVault", "environment": "deepwork", "workload": "oauth", "evidenceReference": "holon/samples/metadata.json" },
+    { "sourceId": "deepmap:mcp-teams", "kind": "mcpRegistration", "logicalName": "teams", "environment": "deepwork", "workload": "teams", "serverName": "mcp_TeamsServer", "evidenceReference": "holon/samples/metadata.json" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "agent": "deepwork_moe",
+  "environmentId": "<YOUR_ENV_ID>",
+  "oauth": { "referenceId": "<YOUR_ENTRA_OAUTH_REFERENCE_ID>", "auditSurrogate": "surr-87cc69126897" },
+  "mcpServers": [
+    { "name": "mcp_TeamsServer", "registrationId": "surr-teams-placeholder", "url": "${TEAMS_MCP_URL}" },
+    { "name": "mcp_CalendarTools", "registrationId": "sim-calendar-placeholder", "url": "${CALENDAR_MCP_URL}" }
+  ]
+}

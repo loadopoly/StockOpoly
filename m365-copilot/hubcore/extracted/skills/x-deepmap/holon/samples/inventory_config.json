@@ -1,0 +1,8 @@
+{
+  "items": [
+    { "name": "deepwork_moe", "workload": "declarative-agent", "environmentId": "<YOUR_ENV_ID>", "oauthReferenceId": "<YOUR_ENTRA_OAUTH_REFERENCE_ID>", "sourceReference": "m365-copilot/ai-plugin.json" },
+    { "name": "mcp_TeamsServer", "workload": "mcp", "environmentId": "<YOUR_ENV_ID>", "sourceReference": "mcp_config.json" },
+    { "name": "mcp_CalendarTools", "workload": "mcp", "environmentId": "<YOUR_ENV_ID>", "sourceReference": "mcp_config.json" },
+    { "name": "mcp_ODSPRemoteServer", "workload": "mcp", "environmentId": "<YOUR_ENV_ID>", "sourceReference": "mcp_config.json" }
+  ]
+}

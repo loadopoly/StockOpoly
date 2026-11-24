@@ -1,0 +1,152 @@
+{
+  "holon": {
+    "id": "x_osq",
+    "name": "x_OSQ - Order, Sales, Quote & Intelligent Forecast Governance Holon",
+    "version": "2.2.0",
+    "domains": ["forecast-governance", "cpq-capex-bridge", "flex_logic_kitting"],
+    "description": "Connected multi-user orchestration and demand governance Holon inside Holon Hub and Web3 GARD Marketplace. Maintains Relationally Static (osq.relational.static/v2) and Shared Temp (osq.shared.temp/v2) data tiers over a live SSE + BroadcastChannel network (:8900). Ingests CPQ / Salesforce / SAP quotes, filters accepted demand across a 26-week horizon, executes current-month proration, delta tracking, and deduplication (retiring Snowflake), engages QUIPU as a participant intelligence worker, enforces Emergency Brake governance, integrates with GARD-Shard Marketplace (gard-shard/v2, SiCi_SQRT(-1)), and synchronizes Blue Yonder & SAP Movement 261 reservations.",
+    "skill": "SKILL.md",
+    "entrypoint": "holon/x_osq.py",
+    "runtime": "python>=3.9 (stdlib only; runs in Copilot Code Interpreter, HubCore container, or workstation)"
+  },
+  "hub": {
+    "agentSkillFolder": "skills/x-osq"
+  },
+  "capabilities": [
+    {
+      "id": "osq.forecast-intake",
+      "description": "Ingest and normalize CPQ, Salesforce, SAP, and future forecast sources with accepted-quote eligibility and 6-month horizon gating.",
+      "operations": [
+        { "id": "intake-normalize", "stage": "osq-intake-normalizer", "mode": "read-only", "script": "holon/x_osq.py intake", "emits": ["osq.intake.normalized"] }
+      ]
+    },
+    {
+      "id": "osq.forecast-cleansing",
+      "description": "Retire legacy Snowflake transformation logic: execute calendar proration, delta detection, and duplicate demand prevention.",
+      "operations": [
+        { "id": "forecast-cleanse", "stage": "osq-forecast-cleanser", "mode": "transformation", "script": "holon/x_osq.py cleanse", "emits": ["osq.forecast.cleansed", "osq.delta.detected"] }
+      ]
+    },
+    {
+      "id": "osq.quipu-intelligence",
+      "description": "Engage QUIPU as an intelligent participant worker for confidence scoring, 70%+ over-forecast suppression, SKU substitution, and lead-time simulation.",
+      "operations": [
+        { "id": "quipu-curate", "stage": "osq-quipu-intelligence", "mode": "intelligence-worker", "script": "holon/x_osq.py quipu", "emits": ["osq.quipu.curated", "osq.overforecast.suppressed", "osq.sku.substituted"] }
+      ]
+    },
+    {
+      "id": "osq.forecast-governance",
+      "description": "Enforce Emergency Brake exception thresholds, confidence gates, approval workflows, and held-result governance in HubCore.",
+      "operations": [
+        { "id": "governance-gate", "stage": "osq-governance-gate", "mode": "governance-gate", "script": "holon/x_osq.py gate", "emits": ["osq.governance.approved", "osq.emergency_brake.tripped", "osq.approval.requested"] }
+      ]
+    },
+    {
+      "id": "osq.by-transformation",
+      "description": "Transform cleansed and governed demand into 26-week Blue Yonder replenishment buckets with front-loading realization.",
+      "operations": [
+        { "id": "by-transform", "stage": "osq-by-transformation-worker", "mode": "transformation", "script": "holon/x_osq.py transform", "emits": ["osq.blueyonder.transformed"] }
+      ]
+    },
+    {
+      "id": "osq.integration-connectors",
+      "description": "Generate Blue Yonder planning export payload and synchronize SAP material reservations for project demand.",
+      "operations": [
+        { "id": "sync-connectors", "stage": "osq-by-sap-connector", "mode": "connector-sync", "script": "holon/x_osq.py sync", "emits": ["osq.connector.exported", "osq.sap.reservations.synced"] },
+        { "id": "run-all", "stage": "osq-forecast-unified-control-plane", "mode": "end-to-end-pipeline", "script": "holon/x_osq.py run", "emits": ["osq.pipeline.completed"] }
+      ]
+    }
+  ],
+  "stages": [
+    { "order": 0, "plane": "orchestration", "skill": "osq-forecast-unified-control-plane", "role": "End-to-end forecast orchestration narrative and contract enforcement" },
+    { "order": 1, "plane": "intake", "skill": "osq-intake-normalizer", "role": "Source schema normalization, accepted-quote filtering, 26-week horizon boundary" },
+    { "order": 2, "plane": "cleansing", "skill": "osq-forecast-cleanser", "role": "Snowflake logic retirement: proration, deltas, deduplication" },
+    { "order": 3, "plane": "intelligence", "skill": "osq-quipu-intelligence", "role": "QUIPU participant worker: confidence, 70%+ suppression, SKU substitutions, lead times" },
+    { "order": 4, "plane": "governance", "skill": "osq-governance-gate", "role": "Emergency Brake exception gate and approval workflow" },
+    { "order": 5, "plane": "transformation", "skill": "osq-by-transformation-worker", "role": "Weekly Blue Yonder bucket conversion (W01-W26) & front-load optimization" },
+    { "order": 6, "plane": "integration", "skill": "osq-by-sap-connector", "role": "Blue Yonder connector export and SAP reservation synchronization" }
+  ],
+  "interfaces": {
+    "http": true,
+    "sse": true,
+    "broadcastMesh": true,
+    "events": true,
+    "files": true,
+    "cli": true,
+    "copilotSkill": true
+  },
+  "dataTiers": {
+    "relationalStatic": "osq.relational.static/v2",
+    "sharedTemp": "osq.shared.temp/v2",
+    "marketplaceEnvelope": "gard-shard-envelope/v2"
+  },
+  "storage": {
+    "local": true,
+    "json": true,
+    "sqlite": true,
+    "parquet": true
+  },
+  "dependencies": [
+    "x_hubcore",
+    "quipu-observer",
+    "gard-marketplace"
+  ],
+  "optionalConnectors": [
+    "cpq-salesforce-intake",
+    "blue-yonder-replenishment",
+    "sap-s4-reservations",
+    "snowflake-archive"
+  ],
+  "permissions": {
+    "filesystem": ["./out", "approved local path for integration manifests"],
+    "network": ["optional local probe to http://127.0.0.1:7100 for QUIPU observer"],
+    "tenantMutation": "none; writes integration staging files only; ERP/BY connector execution is delegated to governed HubCore connector adapters",
+    "secretValues": "never stored or logged"
+  },
+  "events": {
+    "publishes": [
+      "osq.intake.normalized",
+      "osq.forecast.cleansed",
+      "osq.delta.detected",
+      "osq.quipu.curated",
+      "osq.overforecast.suppressed",
+      "osq.sku.substituted",
+      "osq.governance.approved",
+      "osq.emergency_brake.tripped",
+      "osq.approval.requested",
+      "osq.blueyonder.transformed",
+      "osq.connector.exported",
+      "osq.sap.reservations.synced",
+      "osq.pipeline.completed"
+    ],
+    "consumes": [
+      "cpq.quote.accepted",
+      "sfdc.opportunity.won",
+      "sap.order.booked",
+      "quipu.calibration.updated"
+    ]
+  },
+  "governance": {
+    "defaultProfile": "adaptive",
+    "profiles": {
+      "strict": {
+        "confidenceMin": 0.40,
+        "overForecastRatioCap": 1.40,
+        "maxUnapprovedImportUnits": 500,
+        "enforceAcceptedQuoteStrict": true
+      },
+      "adaptive": {
+        "confidenceMin": 0.25,
+        "overForecastRatioCap": 1.70,
+        "maxUnapprovedImportUnits": 1500,
+        "enforceAcceptedQuoteStrict": true
+      },
+      "permissive": {
+        "confidenceMin": 0.10,
+        "overForecastRatioCap": 2.50,
+        "maxUnapprovedImportUnits": 5000,
+        "enforceAcceptedQuoteStrict": false
+      }
+    }
+  }
+}

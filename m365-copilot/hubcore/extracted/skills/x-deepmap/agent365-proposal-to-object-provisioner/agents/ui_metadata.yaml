@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 Proposal-to-Object Provisioner"
+  short_description: "Detect, reconcile, and provision real Agent 365 object graphs from proposals"
+  brand_color: "#0078D4"

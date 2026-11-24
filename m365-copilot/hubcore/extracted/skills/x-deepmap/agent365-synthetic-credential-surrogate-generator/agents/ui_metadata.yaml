@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 Synthetic Credential Surrogate Generator"
+  short_description: "Generate relational synthetic fixtures from authorized DeepWork deepmap metadata"
+  brand_color: "#8764B8"

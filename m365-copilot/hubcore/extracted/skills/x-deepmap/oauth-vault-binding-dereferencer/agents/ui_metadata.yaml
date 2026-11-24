@@ -1,0 +1,4 @@
+interface:
+  display_name: "OAuth Vault Binding Dereferencer"
+  short_description: "Resolve vault bindings to safe metadata and classify executable credential chains"
+  brand_color: "#D13438"

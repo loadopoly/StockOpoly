@@ -1,0 +1,16 @@
+{
+  "proposalId": "prop-deepwork-agent365-sample",
+  "tenantId": { "value": null, "state": "proposed" },
+  "environment": { "displayName": "DeepWork Agent 365", "type": "Production" },
+  "entraApplication": { "displayName": "DeepWork MoE", "signInAudience": "AzureADMyOrg" },
+  "oauthConnection": { "connectionReferenceLogicalName": "deepwork_OAuthPluginVault", "authenticationType": "OAuth2" },
+  "mcpRegistration": [
+    { "logicalName": "teams", "serverName": "mcp_TeamsServer" },
+    { "logicalName": "calendar", "serverName": "mcp_CalendarTools" },
+    { "logicalName": "odsp", "serverName": "mcp_ODSPRemoteServer" }
+  ],
+  "blockedOperations": [
+    { "operation": "mint or exchange OAuth tokens", "reason": "prohibited" },
+    { "operation": "register MCP servers", "reason": "no Agent 365 mutation connector available" }
+  ]
+}
