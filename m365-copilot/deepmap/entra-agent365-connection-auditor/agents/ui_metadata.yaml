@@ -1,0 +1,4 @@
+interface:
+  display_name: "Entra Agent 365 Connection Auditor"
+  short_description: "Audit and safely remediate Agent 365, OAuth, Entra, and MCP connections"
+  brand_color: "#0078D4"

@@ -1,0 +1,11 @@
+{
+  "alias": "deepwork-oauth-plugin-vault",
+  "referenceType": "oauthVaultOrConnectionReference",
+  "tenantId": null,
+  "environmentId": null,
+  "clientId": null,
+  "referenceId": null,
+  "referenceEnabled": null,
+  "consentState": "unverified",
+  "consentEvidence": []
+}

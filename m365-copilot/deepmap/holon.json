@@ -1,0 +1,151 @@
+{
+  "holon": {
+    "id": "x_deepmap",
+    "name": "DeepMap - Agent 365 Identity & Provisioning Holon",
+    "version": "1.1.0",
+    "description": "Coalesces fourteen DeepMap skills into one capability that takes the DeepWork Agent 365 / Work IQ / Entra / Power Platform OAuth / MCP object graph from placeholder to evidence-verified: authoritative discovery, metadata-only surrogates, a credential gate, placeholder sanitization, vault-binding classification, sealed reference-only binding bundles, synthetic test fixtures, dry-run simulation, and approval-gated provisioning.",
+    "skill": "SKILL.md",
+    "entrypoint": "holon/x_deepmap.py",
+    "runtime": "python>=3.9 (stdlib only; runs in Copilot Code Interpreter or any workstation)"
+  },
+  "capabilities": [
+    {
+      "id": "agent365.identity-lifecycle",
+      "description": "Discover, reconcile, gate, bind, simulate, and (with approval) provision the Agent 365 identity and connection object graph.",
+      "operations": [
+        { "id": "control-plane", "stage": "deepwork-agent365-unified-control-plane", "mode": "end-to-end procedure (mutations approval-gated)", "script": null, "emits": [] },
+        { "id": "locate-sources", "stage": "agent365-authoritative-source-hub", "mode": "read-only", "script": null, "emits": [] },
+        { "id": "describe-objects", "stage": "agent365-object-metadata-provider", "mode": "read-only", "script": null, "emits": ["identity.metadata.retrieved"] },
+        { "id": "inventory", "stage": "agent365-missing-id-retriever", "mode": "read-only", "script": "holon/x_deepmap.py inventory", "emits": ["identity.inventory.normalized"] },
+        { "id": "audit-connections", "stage": "entra-agent365-connection-auditor", "mode": "read-only (remediation approval-gated)", "script": "holon/x_deepmap.py inventory", "emits": ["identity.inventory.normalized"] },
+        { "id": "propagate", "stage": "agent365-oauth-propagation-surrogate", "mode": "metadata-only", "script": "holon/x_deepmap.py propagate", "emits": ["oauth.propagation.built"] },
+        { "id": "gate", "stage": "oauth-surrogate-credential-detector", "mode": "metadata-only", "script": "holon/x_deepmap.py gate", "emits": ["surrogate.credential.scanned", "surrogate.quarantined"] },
+        { "id": "surrogate-audit", "stage": "agent365-oauth-surrogate-auditor", "mode": "metadata-only", "script": "holon/x_deepmap.py audit", "emits": ["audit.surrogates.built"] },
+        { "id": "resolve-markov", "stage": "agent365-oauth-surrogate-auditor", "mode": "markov-chain surrogate dissociation and canonical object resolution", "script": "holon/x_deepmap.py resolve-markov", "emits": ["surrogates.dissociated", "admin.objects.resolved"] },
+        { "id": "sanitize", "stage": "agent365-placeholder-to-sealed-binding", "mode": "metadata-only (new files; originals untouched)", "script": "holon/x_deepmap.py sanitize", "emits": ["config.placeholders.sanitized", "credential.quarantine.required"] },
+        { "id": "classify-binding", "stage": "oauth-vault-binding-dereferencer", "mode": "metadata-only (never reads secret values)", "script": "holon/x_deepmap.py classify-binding", "emits": ["binding.classified", "binding.executable-chain.detected"] },
+        { "id": "bundle", "stage": "agent365-sealed-executable-binding-bundler", "mode": "credential-adjacent reference-only descriptor; never executed by the runner", "script": "holon/x_deepmap.py bundle", "emits": ["binding.bundle.sealed", "binding.bundle.blocked", "provisioning.approval.requested"] },
+        { "id": "fixture", "stage": "agent365-synthetic-credential-surrogate-generator", "mode": "synthetic test plane (non-authenticating)", "script": "holon/x_deepmap.py fixture", "emits": ["fixture.synthetic.generated"] },
+        { "id": "anchors", "stage": "agent365-synthetic-credential-surrogate-generator", "mode": "sanitized metadata (fingerprints only); optional local OLAP vault", "script": "holon/x_deepmap.py anchors", "emits": ["credential.anchors.extracted", "credential.anchors.vaulted", "credential.quarantine.required"] },
+        { "id": "seal-anchor", "stage": "agent365-synthetic-credential-surrogate-generator", "mode": "sealed-reference metadata after administrator quarantine", "script": "holon/x_deepmap.py seal-anchor", "emits": ["credential.anchor.sealed"] },
+        { "id": "simulate", "stage": "deepwork-system-dynamics-provisioning-simulator", "mode": "local dry-run", "script": "holon/x_deepmap.py simulate", "emits": ["simulation.completed"] },
+        { "id": "plan", "stage": "agent365-proposal-to-object-provisioner", "mode": "plan-only", "script": "holon/x_deepmap.py plan", "emits": ["provisioning.plan.created", "provisioning.approval.requested"] },
+        { "id": "provision", "stage": "agent365-proposal-to-object-provisioner", "mode": "tenant mutation (explicit per-group approval; never executed by the runner)", "script": null, "emits": ["provisioning.approval.requested"] },
+        { "id": "run", "stage": "all", "mode": "metadata-only + dry-run", "script": "holon/x_deepmap.py run", "emits": ["holon.run.completed"] }
+      ]
+    }
+  ],
+  "stages": [
+    { "order": 0, "plane": "orchestration", "skill": "deepwork-agent365-unified-control-plane", "role": "End-to-end narrative procedure and final fill-in contract" },
+    { "order": 1, "plane": "discovery", "skill": "agent365-authoritative-source-hub", "role": "Source catalog and routing: which system owns each value" },
+    { "order": 2, "plane": "discovery", "skill": "agent365-object-metadata-provider", "role": "Read-only metadata for actual tenant objects (fill-in map)" },
+    { "order": 3, "plane": "discovery", "skill": "agent365-missing-id-retriever", "role": "Evidence-backed retrieval of missing IDs and health" },
+    { "order": 4, "plane": "discovery", "skill": "entra-agent365-connection-auditor", "role": "Audit connections; remediation only with explicit authorization" },
+    { "order": 5, "plane": "surrogate", "skill": "agent365-oauth-propagation-surrogate", "role": "Metadata-only OAuth presentation objects (pres-*)" },
+    { "order": 6, "plane": "surrogate", "skill": "oauth-surrogate-credential-detector", "role": "Security gate R1-R9: credentials, false verification, cross-tenant, health" },
+    { "order": 7, "plane": "surrogate", "skill": "agent365-oauth-surrogate-auditor", "role": "Audit surrogates (surr-*) for Work IQ, environment, OAuth vault, MCP" },
+    { "order": 8, "plane": "binding", "skill": "agent365-placeholder-to-sealed-binding", "role": "Strip surr-/sim-/template placeholders; resolution manifest" },
+    { "order": 9, "plane": "binding", "skill": "oauth-vault-binding-dereferencer", "role": "Dereference vault/connection bindings to metadata; executability class (bindres-*)" },
+    { "order": 10, "plane": "binding", "skill": "agent365-sealed-executable-binding-bundler", "role": "Sealed reference-only runtime descriptor (bindbundle-*), <= 60 min validity" },
+    { "order": 11, "plane": "test", "skill": "agent365-synthetic-credential-surrogate-generator", "role": "Synthetic fixtures, credential anchors (anchor-*), local OLAP metadata vault" },
+    { "order": 12, "plane": "test", "skill": "deepwork-system-dynamics-provisioning-simulator", "role": "Local dry-run DAG simulation (sim-*) against the DeepWork map" },
+    { "order": 13, "plane": "provision", "skill": "agent365-proposal-to-object-provisioner", "role": "Create/reuse/conflict plan; approval-gated provisioning and re-verification" }
+  ],
+  "interfaces": { "http": false, "events": true, "files": true, "cli": true, "copilotSkill": true },
+  "storage": { "local": true, "json": true, "sqlite": true, "parquet": false },
+  "dependencies": ["x_hubcore"],
+  "optionalConnectors": [
+    "agent365-administration",
+    "microsoft-graph-entra",
+    "power-platform-administration",
+    "sharepoint-onedrive",
+    "desktop-commander",
+    "servicenow-catalog",
+    "secret-management (write-only quarantine; Azure Key Vault or approved connection vault)"
+  ],
+  "permissions": {
+    "filesystem": ["./out", "approved local path outside sync for credential-adjacent artifacts"],
+    "network": ["none"],
+    "tenantMutation": "approval-gated; performed only by connector tools after explicit per-group confirmation, never by holon/x_deepmap.py",
+    "secretValues": "never read, returned, stored, or tested"
+  },
+  "events": {
+    "publishes": [
+      "identity.metadata.retrieved",
+      "identity.inventory.normalized",
+      "oauth.propagation.built",
+      "surrogate.credential.scanned",
+      "surrogate.quarantined",
+      "audit.surrogates.built",
+      "config.placeholders.sanitized",
+      "binding.classified",
+      "binding.executable-chain.detected",
+      "binding.bundle.sealed",
+      "binding.bundle.blocked",
+      "fixture.synthetic.generated",
+      "credential.anchors.extracted",
+      "credential.anchors.vaulted",
+      "credential.anchor.sealed",
+      "credential.quarantine.required",
+      "provisioning.plan.created",
+      "provisioning.approval.requested",
+      "simulation.completed",
+      "governance.policy.applied",
+      "surrogates.dissociated",
+      "admin.objects.resolved",
+      "holon.run.completed"
+    ],
+    "consumes": ["manifest.changed", "dataset.updated", "model.updated"]
+  },
+  "governance": {
+    "idNamespaces": {
+      "tenant": "real IDs returned by an authoritative service only",
+      "pres-": "presentation objects (propagation surrogate)",
+      "surr-": "audit surrogates",
+      "sim-": "simulation objects",
+      "bindres-": "local binding-resolution reports",
+      "bindbundle-": "sealed binding descriptors (credential-adjacent)",
+      "anchor-": "credential-anchor metadata (fingerprints only)",
+      "synthetic": "UUIDv5 in namespace f2f6f1d5-2e9b-5f5d-ae79-b30c8322e8fd, *.invalid endpoints, synthetic-not-a-credential-* values; GUID-shaped, so identified only by synthetic:true markers"
+    },
+    "artifactClasses": {
+      "presentation-only": "shareable metadata",
+      "relational-synthetic-test-fixture": "test plane only; rejected by every production-facing stage",
+      "sealed-executable-binding-descriptor": "credential-adjacent; approved deployment system only",
+      "sealed-reference-anchor": "credential-adjacent; approved local or deployment store only"
+    },
+    "credentialAdjacentStorage": {
+      "forbiddenPathMarkers": ["OneDrive", "SharePoint"],
+      "forbiddenDestinations": ["chat", "email", "tickets", "general SharePoint/OneDrive folders", "system maps", "repositories"],
+      "maxBundleValidityMinutes": 60,
+      "olapVaultRetentionDays": 30
+    },
+    "humanGates": [
+      "Entra application creation",
+      "Permission grant / admin consent",
+      "Power Platform OAuth connection creation",
+      "Agent 365 / Work IQ enablement",
+      "MCP server registration",
+      "DeepWork manifest update",
+      "Sealed binding execution by an approved runtime",
+      "Credential quarantine to an administrator-controlled secret store"
+    ],
+    "haltClassifications": ["credential-bearing", "cross-tenant-unsafe"],
+    "prohibited": [
+      "minting, exchanging, reading, or storing tokens or secret values",
+      "impersonating any principal",
+      "inventing GUIDs, canonical URLs, or environment IDs",
+      "placing pres-/surr-/sim-/synthetic values in tenant ID fields or production manifests",
+      "feeding synthetic fixtures into sanitize, classify-binding, bundle, or provision",
+      "reporting 'not found' without complete authoritative enumeration",
+      "reporting 'healthy' without initialize + tools/list + smoke-test evidence",
+      "using credential contents as training data, OLAP dimensions, or similarity features"
+    ]
+  },
+  "hub": {
+    "kernel": "x_hubcore",
+    "agentSkillFolder": "skills/x-deepmap",
+    "registry": "../hubcore/holons/registry.json",
+    "packageExcludes": ["*.db", "*.sqlite", "out/**", "__pycache__/**", "holon/*.ps1", "root-level run artifacts (*.json other than holon.json)"]
+  }
+}

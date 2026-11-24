@@ -1,0 +1,4 @@
+interface:
+  display_name: "OAuth Surrogate Credential Detector"
+  short_description: "Detect executable credentials and invalid evidence in OAuth surrogate artifacts"
+  brand_color: "#D13438"

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 Missing ID Retriever"
+  short_description: "Retrieve authoritative Agent 365, Entra, OAuth, MCP, and health details"
+  brand_color: "#0078D4"

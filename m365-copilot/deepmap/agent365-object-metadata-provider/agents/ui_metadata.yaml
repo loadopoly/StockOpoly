@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 Object Metadata Provider"
+  short_description: "Return actual Agent 365, Entra, OAuth, Power Platform, and MCP object metadata"
+  brand_color: "#0078D4"

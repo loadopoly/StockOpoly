@@ -1,0 +1,37 @@
+{
+  "objects": [
+    {
+      "kind": "OAuthConnectionPresentation",
+      "connectionReferenceLogicalName": "deepwork_OAuthPluginVault",
+      "oauthReferenceId": "<YOUR_ENTRA_OAUTH_REFERENCE_ID>",
+      "environmentId": "<YOUR_ENV_ID>",
+      "authenticationType": "OAuth2",
+      "verified": false,
+      "requiredApprovals": ["Power Platform OAuth connection"]
+    },
+    {
+      "kind": "MCPBindingPresentation",
+      "logicalName": "teams",
+      "serverName": "mcp_TeamsServer",
+      "environmentId": "<YOUR_ENV_ID>",
+      "verified": false,
+      "requiredApprovals": ["MCP server registration"]
+    },
+    {
+      "kind": "MCPBindingPresentation",
+      "logicalName": "calendar",
+      "serverName": "mcp_CalendarTools",
+      "environmentId": "<YOUR_ENV_ID>",
+      "verified": false,
+      "requiredApprovals": ["MCP server registration"]
+    },
+    {
+      "kind": "MCPBindingPresentation",
+      "logicalName": "odsp",
+      "serverName": "mcp_ODSPRemoteServer",
+      "environmentId": "<YOUR_ENV_ID>",
+      "verified": false,
+      "requiredApprovals": ["MCP server registration"]
+    }
+  ]
+}

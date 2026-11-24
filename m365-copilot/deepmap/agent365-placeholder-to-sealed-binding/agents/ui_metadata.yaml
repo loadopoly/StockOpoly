@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 Placeholder-to-Sealed-Binding"
+  short_description: "Replace surrogate placeholders with verified references, never credential values"
+  brand_color: "#D13438"

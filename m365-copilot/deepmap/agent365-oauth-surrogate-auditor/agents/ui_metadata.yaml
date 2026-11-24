@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent 365 OAuth Surrogate Auditor"
+  short_description: "Generate audit surrogates for missing Work IQ, environment, OAuth, and MCP objects"
+  brand_color: "#0078D4"

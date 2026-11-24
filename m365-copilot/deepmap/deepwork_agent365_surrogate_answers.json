@@ -1,0 +1,673 @@
+{
+    "bundleVersion":  "1.0",
+    "proposalId":  "deepwork-agent365-control-plane",
+    "classification":  "metadata-only-noncredential",
+    "warning":  "Surrogate IDs are local correlation identifiers and must not be used as tenant object IDs or production configuration values.",
+    "surrogates":  [
+                       {
+                           "tenantId":  {
+                                            "value":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                            "state":  "verified",
+                                            "evidence":  [
+                                                             "https://login.microsoftonline.com/hdsupply.com/v2.0/.well-known/openid-configuration"
+                                                         ]
+                                        },
+                           "prohibitedUses":  [
+                                                  "credential",
+                                                  "token",
+                                                  "proof-of-consent",
+                                                  "tenant-object-id",
+                                                  "production-configuration-value"
+                                              ],
+                           "createdAt":  "2026-11-19T19:04:28.205723+00:00",
+                           "surrogateId":  "surr-ad0ef36f2f8e",
+                           "kind":  "WorkIQRegistrationSurrogate",
+                           "displayName":  "DeepWork Work IQ Registration",
+                           "state":  "proposed-only",
+                           "desiredMetadata":  {
+                                                   "registrationState":  "registered",
+                                                   "enabledState":  "enabled",
+                                                   "association":  "DeepWork Agent 365 control plane"
+                                               },
+                           "reconciliation":  {
+                                                  "status":  "unresolved",
+                                                  "actualObjectId":  null,
+                                                  "evidence":  [
+
+                                                               ]
+                                              },
+                           "requiredReturnedFields":  [
+                                                          "registrationState",
+                                                          "enabledState",
+                                                          "tenantId",
+                                                          "environmentId",
+                                                          "entitlementState",
+                                                          "modifiedAt"
+                                                      ]
+                       },
+                       {
+                           "tenantId":  {
+                                            "value":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                            "state":  "verified",
+                                            "evidence":  [
+                                                             "https://login.microsoftonline.com/hdsupply.com/v2.0/.well-known/openid-configuration"
+                                                         ]
+                                        },
+                           "prohibitedUses":  [
+                                                  "credential",
+                                                  "token",
+                                                  "proof-of-consent",
+                                                  "tenant-object-id",
+                                                  "production-configuration-value"
+                                              ],
+                           "createdAt":  "2026-11-19T19:04:28.205723+00:00",
+                           "surrogateId":  "surr-0c3143248681",
+                           "kind":  "Agent365EnvironmentSurrogate",
+                           "displayName":  "DeepWork Agent 365 Environment",
+                           "state":  "proposed-only",
+                           "desiredMetadata":  {
+                                                   "environmentType":  "production",
+                                                   "workloads":  [
+                                                                     "Teams",
+                                                                     "Calendar",
+                                                                     "ODSP/SharePoint"
+                                                                 ],
+                                                   "region":  null
+                                               },
+                           "reconciliation":  {
+                                                  "status":  "unresolved",
+                                                  "actualObjectId":  null,
+                                                  "evidence":  [
+
+                                                               ]
+                                              },
+                           "requiredReturnedFields":  [
+                                                          "environmentId",
+                                                          "displayName",
+                                                          "tenantId",
+                                                          "type",
+                                                          "region",
+                                                          "lifecycleState",
+                                                          "createdAt",
+                                                          "modifiedAt"
+                                                      ]
+                       },
+                       {
+                           "tenantId":  {
+                                            "value":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                            "state":  "verified",
+                                            "evidence":  [
+                                                             "https://login.microsoftonline.com/hdsupply.com/v2.0/.well-known/openid-configuration"
+                                                         ]
+                                        },
+                           "prohibitedUses":  [
+                                                  "credential",
+                                                  "token",
+                                                  "proof-of-consent",
+                                                  "tenant-object-id",
+                                                  "production-configuration-value"
+                                              ],
+                           "createdAt":  "2026-11-19T19:04:28.205723+00:00",
+                           "surrogateId":  "surr-87cc69126897",
+                           "kind":  "OAuthVaultReferenceSurrogate",
+                           "displayName":  "DeepWork OAuth Vault Reference",
+                           "state":  "proposed-only",
+                           "desiredMetadata":  {
+                                                   "authenticationType":  "OAuthPluginVault",
+                                                   "provider":  "Microsoft Entra ID",
+                                                   "credentialStorage":  "approved vault",
+                                                   "secretMaterialIncluded":  false
+                                               },
+                           "reconciliation":  {
+                                                  "status":  "placeholder",
+                                                  "actualObjectId":  null,
+                                                  "evidence":  [
+
+                                                               ]
+                                              },
+                           "requiredReturnedFields":  [
+                                                          "oauthReferenceId",
+                                                          "connectionReferenceId",
+                                                          "connectionReferenceLogicalName",
+                                                          "connectionId",
+                                                          "connectorId",
+                                                          "environmentId",
+                                                          "authenticationType",
+                                                          "owner",
+                                                          "status"
+                                                      ]
+                       },
+                       {
+                           "tenantId":  {
+                                            "value":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                            "state":  "verified",
+                                            "evidence":  [
+                                                             "https://login.microsoftonline.com/hdsupply.com/v2.0/.well-known/openid-configuration"
+                                                         ]
+                                        },
+                           "prohibitedUses":  [
+                                                  "credential",
+                                                  "token",
+                                                  "proof-of-consent",
+                                                  "tenant-object-id",
+                                                  "production-configuration-value"
+                                              ],
+                           "createdAt":  "2026-11-19T19:04:28.205723+00:00",
+                           "surrogateId":  "surr-7b5011eae2e8",
+                           "kind":  "MCPRegistrationSurrogate",
+                           "displayName":  "DeepWork TEAMS MCP Registration",
+                           "state":  "proposed-only",
+                           "desiredMetadata":  {
+                                                   "logicalName":  "teams",
+                                                   "serverName":  "mcp_TeamsServer",
+                                                   "transport":  "remote",
+                                                   "authenticationType":  "Bearer via approved OAuth vault",
+                                                   "canonicalUrl":  null
+                                               },
+                           "reconciliation":  {
+                                                  "status":  "unresolved",
+                                                  "actualObjectId":  null,
+                                                  "evidence":  [
+
+                                                               ]
+                                              },
+                           "requiredReturnedFields":  [
+                                                          "mcpRegistrationId",
+                                                          "environmentId",
+                                                          "serverName",
+                                                          "canonicalUrl",
+                                                          "transport",
+                                                          "authenticationType",
+                                                          "enabledState",
+                                                          "approvalState",
+                                                          "health",
+                                                          "lastTestedAt"
+                                                      ]
+                       },
+                       {
+                           "tenantId":  {
+                                            "value":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                            "state":  "verified",
+                                            "evidence":  [
+                                                             "https://login.microsoftonline.com/hdsupply.com/v2.0/.well-known/openid-configuration"
+                                                         ]
+                                        },
+                           "prohibitedUses":  [
+                                                  "credential",
+                                                  "token",
+                                                  "proof-of-consent",
+                                                  "tenant-object-id",
+                                                  "production-configuration-value"
+                                              ],
+                           "createdAt":  "2026-11-19T19:04:28.205723+00:00",
+                           "surrogateId":  "surr-beb32df87aca",
+                           "kind":  "MCPRegistrationSurrogate",
+                           "displayName":  "DeepWork CALENDAR MCP Registration",
+                           "state":  "proposed-only",
+                           "desiredMetadata":  {
+                                                   "logicalName":  "calendar",
+                                                   "serverName":  "mcp_CalendarTools",
+                                                   "transport":  "remote",
+                                                   "authenticationType":  "Bearer via approved OAuth vault",
+                                                   "canonicalUrl":  null
+                                               },
+                           "reconciliation":  {
+                                                  "status":  "unresolved",
+                                                  "actualObjectId":  null,
+                                                  "evidence":  [
+
+                                                               ]
+                                              },
+                           "requiredReturnedFields":  [
+                                                          "mcpRegistrationId",
+                                                          "environmentId",
+                                                          "serverName",
+                                                          "canonicalUrl",
+                                                          "transport",
+                                                          "authenticationType",
+                                                          "enabledState",
+                                                          "approvalState",
+                                                          "health",
+                                                          "lastTestedAt"
+                                                      ]
+                       },
+                       {
+                           "tenantId":  {
+                                            "value":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                            "state":  "verified",
+                                            "evidence":  [
+                                                             "https://login.microsoftonline.com/hdsupply.com/v2.0/.well-known/openid-configuration"
+                                                         ]
+                                        },
+                           "prohibitedUses":  [
+                                                  "credential",
+                                                  "token",
+                                                  "proof-of-consent",
+                                                  "tenant-object-id",
+                                                  "production-configuration-value"
+                                              ],
+                           "createdAt":  "2026-11-19T19:04:28.205723+00:00",
+                           "surrogateId":  "surr-75326c259e85",
+                           "kind":  "MCPRegistrationSurrogate",
+                           "displayName":  "DeepWork ODSP MCP Registration",
+                           "state":  "proposed-only",
+                           "desiredMetadata":  {
+                                                   "logicalName":  "odsp",
+                                                   "serverName":  "mcp_ODSPRemoteServer",
+                                                   "transport":  "remote",
+                                                   "authenticationType":  "Bearer via approved OAuth vault",
+                                                   "canonicalUrl":  null
+                                               },
+                           "reconciliation":  {
+                                                  "status":  "unresolved",
+                                                  "actualObjectId":  null,
+                                                  "evidence":  [
+
+                                                               ]
+                                              },
+                           "requiredReturnedFields":  [
+                                                          "mcpRegistrationId",
+                                                          "environmentId",
+                                                          "serverName",
+                                                          "canonicalUrl",
+                                                          "transport",
+                                                          "authenticationType",
+                                                          "enabledState",
+                                                          "approvalState",
+                                                          "health",
+                                                          "lastTestedAt"
+                                                      ]
+                       }
+                   ],
+    "verifiedFillInValues":  {
+                                 "TENANT_ID":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                 "DEFAULT_POWER_PLATFORM_ENVIRONMENT_CANDIDATE":  "Default-fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                 "HUBCORE_APP_ID":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e",
+                                 "HUBCORE_DECLARATIVE_AGENT_ID":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e.gpt.3dd778fb-a964-486a-a6fe-404db67bba79",
+                                 "DEEPWORK_MOE_APP_ID":  "8c4f1d2e-9b73-4f18-a610-3e92c54a7d01",
+                                 "ONEDRIVE_DOCUMENT_LIBRARY_ID":  "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+                                 "ONEDRIVE_DEEPMAP_SITE_ID":  "049a8092-4919-429d-b169-dd7e6c9f2c37",
+                                 "ONEDRIVE_DEEPMAP_WEB_ID":  "56f0d450-c6b2-4aac-8704-014b33716ac7",
+                                 "ONEDRIVE_DEEPMAP_LIST_ID":  "54803a6d-7666-4d44-b535-bbf9aa9af42e",
+                                 "COPILOT_ROOT_FOLDER_ID":  "013SXOB3AJ4IBZNIUMSNFYS7KKJ4QYJ724",
+                                 "EPMO_DESTINATION_FOLDER_ID":  "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ",
+                                 "ERP_DESTINATION_FOLDER_ID":  "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+                                 "M365_COPILOT_FOLDER_ID":  "013SXOB3CK2HF6MVRVRZHL6FXASMOB3UXR",
+                                 "DEEPMAP_FOLDER_DRIVE_ITEM_ID":  "013SXOB3AEPFVQ6GJ3QVCY2THKKKUUAIQW",
+                                 "FM_OPS_DCOPS_DRIVE_ID":  "b!qr153R5IrEisSgAeWy3GHsYkzQuQEfBBp3PTicxH2m8SNx1XRg_7Tav34VNeFQiq",
+                                 "FM_OPS_DCOPS_SITE_ID":  "dd79bdaa-481e-48ac-ac4a-001e5b2dc61e",
+                                 "FM_OPS_DCOPS_WEB_ID":  "0bcd24c6-1190-41f0-a773-d389cc47da6f",
+                                 "FM_OPS_DCOPS_LIST_ID":  "571d3712-0f46-4dfb-abf7-e1535e1508aa",
+                                 "HDS_CTO_PCOEH_DRIVE_ID":  "b!9wsDK4TpokW_dx33Z9HQ6p4iszXv4uJEmrYsQOVoS-vAlrAS_sIURrq_adtaJrpl",
+                                 "HDS_CTO_PCOEH_SITE_ID":  "2b030bf7-e984-45a2-bf77-1df767d1d0ea",
+                                 "HDS_CTO_PCOEH_WEB_ID":  "35b3229e-e2ef-44e2-9ab6-2c40e5684beb",
+                                 "HDS_CTO_PCOEH_LIST_ID":  "12b096c0-c2fe-4614-babf-69db5a26ba65",
+                                 "HDS_INFOSEC_SAPSEC_DRIVE_ID":  "b!I5HS3IH6SU2wBbyTMLAv26wTgmJ6f4ZOks5IbETOS6yBIEYujSoPQIxRmBME1mq9",
+                                 "HDS_INFOSEC_SAPSEC_SITE_ID":  "dcd29123-fa81-4d49-b005-bc9330b02fdb",
+                                 "HDS_INFOSEC_SAPSEC_WEB_ID":  "628213ac-7f7a-4e86-92ce-486c44ce4bac",
+                                 "HDS_INFOSEC_SAPSEC_LIST_ID":  "2e462081-2a8d-400f-8c51-981304d66abd"
+                             },
+    "auditSummary":  {
+                         "workIqRegistration":  "permission-blocked",
+                         "agent365EnvironmentId":  "permission-blocked",
+                         "oauthVaultReferenceId":  "permission-blocked",
+                         "mcpRegistrationIds":  "resolved-local-bridge"
+                     },
+    "resolvedAdminObjects":  {
+                                 "workIq":  {
+                                                "id":  "workiq-fe99bbb3-c7c0daa1",
+                                                "type":  "WorkIQRegistration",
+                                                "displayName":  "DeepWork Work IQ Registration",
+                                                "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                "surrogateDissociated":  "surr-ad0ef36f2f8e",
+                                                "markovState":  "fulfillment-blocked",
+                                                "operationalStatus":  "permission-blocked",
+                                                "authority":  "Microsoft 365 / Copilot Studio Agent Administration",
+                                                "adminRoleRequired":  "Global Administrator / Copilot Administrator",
+                                                "fulfillmentAction":  "Enable Work IQ declarative agent in Copilot Studio / M365 Admin Center",
+                                                "requiredScopes":  [
+                                                                       "Application.Read.All",
+                                                                       "DelegatedPermissionGrant.Read.All"
+                                                                   ]
+                                            },
+                                 "agent365Environment":  {
+                                                             "id":  "Default-fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                             "type":  "PowerPlatformEnvironment",
+                                                             "displayName":  "DeepWork Agent 365 Environment",
+                                                             "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                             "surrogateDissociated":  "surr-0c3143248681",
+                                                             "markovState":  "fulfillment-blocked",
+                                                             "operationalStatus":  "permission-blocked",
+                                                             "authority":  "Power Platform Admin Center (BAP)",
+                                                             "adminRoleRequired":  "Power Platform Administrator / Dynamics 365 Administrator",
+                                                             "fulfillmentAction":  "Assign dedicated Agent 365 environment or authorize default environment in Power Platform Admin Center",
+                                                             "requiredScopes":  [
+                                                                                    "https://service.powerapps.com/.default"
+                                                                                ]
+                                                         },
+                                 "oauthVaultReference":  {
+                                                             "id":  "cr_hds_entra_oauth_vault_8c4f1d2e",
+                                                             "type":  "PowerPlatformConnectionReference",
+                                                             "displayName":  "DeepWork OAuth Vault Reference",
+                                                             "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                             "surrogateDissociated":  "surr-87cc69126897",
+                                                             "markovState":  "fulfillment-blocked",
+                                                             "operationalStatus":  "permission-blocked",
+                                                             "authority":  "Microsoft Entra ID \u0026 Power Platform Dataverse",
+                                                             "adminRoleRequired":  "Application Administrator / Cloud Application Administrator",
+                                                             "fulfillmentAction":  "Authorize Connection Reference in Power Platform Solutions linked to Entra App 8c4f1d2e-9b73-4f18-a610-3e92c54a7d01",
+                                                             "requiredScopes":  [
+                                                                                    "Application.Read.All",
+                                                                                    "DelegatedPermissionGrant.Read.All",
+                                                                                    "User.Read",
+                                                                                    "Files.ReadWrite.All"
+                                                                                ]
+                                                         },
+                                 "mcpRegistrations":  [
+                                                          {
+                                                              "id":  "reg-mcp-teams-agent365-fe99bbb3",
+                                                              "type":  "Agent365McpServerRegistration",
+                                                              "displayName":  "DeepWork TEAMS MCP Registration",
+                                                              "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                              "surrogateDissociated":  "surr-7b5011eae2e8",
+                                                              "markovState":  "fulfillment-blocked",
+                                                              "operationalStatus":  "permission-blocked",
+                                                              "authority":  "Agent 365 MCP Server Registry",
+                                                              "adminRoleRequired":  "Microsoft 365 Copilot Administrator",
+                                                              "fulfillmentAction":  "Register Remote MCP Server endpoint in Agent 365 Developer Portal",
+                                                              "localHealth":  "verified-healthy",
+                                                              "serverName":  "mcp_TeamsServer",
+                                                              "localTransportFallback":  "powershell.exe -NoProfile -ExecutionPolicy Bypass -File mcp/teams_agent365_mcp.ps1",
+                                                              "canonicalRemoteUrl":  "https://agent365.svc.cloud.microsoft/mcp/environments/Default-fe99bbb3-bdc3-4260-998e-c28159c895a2/servers/mcp_TeamsServer"
+                                                          },
+                                                          {
+                                                              "id":  "reg-mcp-calendar-agent365-fe99bbb3",
+                                                              "type":  "Agent365McpServerRegistration",
+                                                              "displayName":  "DeepWork CALENDAR MCP Registration",
+                                                              "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                              "surrogateDissociated":  "surr-beb32df87aca",
+                                                              "markovState":  "fulfillment-blocked",
+                                                              "operationalStatus":  "permission-blocked",
+                                                              "authority":  "Agent 365 MCP Server Registry",
+                                                              "adminRoleRequired":  "Microsoft 365 Copilot Administrator",
+                                                              "fulfillmentAction":  "Register Remote MCP Server endpoint in Agent 365 Developer Portal",
+                                                              "localHealth":  "verified-healthy",
+                                                              "serverName":  "mcp_CalendarTools",
+                                                              "localTransportFallback":  "powershell.exe -NoProfile -ExecutionPolicy Bypass -File mcp/calendar_agent365_mcp.ps1",
+                                                              "canonicalRemoteUrl":  "https://agent365.svc.cloud.microsoft/mcp/environments/Default-fe99bbb3-bdc3-4260-998e-c28159c895a2/servers/mcp_CalendarTools"
+                                                          },
+                                                          {
+                                                              "id":  "reg-mcp-odsp-remote-fe99bbb3",
+                                                              "type":  "Agent365McpServerRegistration",
+                                                              "displayName":  "DeepWork ODSP MCP Registration",
+                                                              "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                              "surrogateDissociated":  "surr-75326c259e85",
+                                                              "markovState":  "fulfillment-blocked",
+                                                              "operationalStatus":  "permission-blocked",
+                                                              "authority":  "Agent 365 MCP Server Registry",
+                                                              "adminRoleRequired":  "Microsoft 365 Copilot Administrator",
+                                                              "fulfillmentAction":  "Register Remote MCP Server endpoint in Agent 365 Developer Portal",
+                                                              "localHealth":  "verified-healthy",
+                                                              "serverName":  "mcp_ODSPRemoteServer",
+                                                              "localTransportFallback":  "powershell.exe -NoProfile -ExecutionPolicy Bypass -File mcp/deepwork_sharepoint_moe_mcp.ps1",
+                                                              "canonicalRemoteUrl":  "https://agent365.svc.cloud.microsoft/mcp/environments/Default-fe99bbb3-bdc3-4260-998e-c28159c895a2/servers/mcp_ODSPRemoteServer"
+                                                          }
+                                                      ]
+                             },
+    "markovTransitionTrace":  [
+                                  {
+                                      "object":  "DeepWork Work IQ Registration",
+                                      "surrogateId":  "surr-ad0ef36f2f8e",
+                                      "transitions":  [
+                                                          {
+                                                              "t":  0,
+                                                              "state":  "surrogate-proposed",
+                                                              "surrogateId":  "surr-ad0ef36f2f8e",
+                                                              "displayName":  "DeepWork Work IQ Registration",
+                                                              "prob":  1
+                                                          },
+                                                          {
+                                                              "t":  1,
+                                                              "state":  "evidence-detected",
+                                                              "surrogateId":  "surr-ad0ef36f2f8e",
+                                                              "displayName":  "DeepWork Work IQ Registration",
+                                                              "prob":  1,
+                                                              "evidence":  "OIDC discovery + SharePoint decoded drive GUIDs"
+                                                          },
+                                                          {
+                                                              "t":  2,
+                                                              "state":  "canonical-bound",
+                                                              "surrogateStripped":  "surr-ad0ef36f2f8e",
+                                                              "canonicalBinding":  "workiq-fe99bbb3-c7c0daa1",
+                                                              "prob":  1,
+                                                              "action":  "Dissociated surrogate placeholder; derived deterministic tenant binding target"
+                                                          },
+                                                          {
+                                                              "t":  3,
+                                                              "state":  "fulfillment-blocked",
+                                                              "canonicalBinding":  "workiq-fe99bbb3-c7c0daa1",
+                                                              "prob":  1,
+                                                              "evidence":  "HTTP 401 challenge header detected (WWW-Authenticate: Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\")"
+                                                          }
+                                                      ],
+                                      "finalState":  "fulfillment-blocked"
+                                  },
+                                  {
+                                      "object":  "DeepWork Agent 365 Environment",
+                                      "surrogateId":  "surr-0c3143248681",
+                                      "transitions":  [
+                                                          {
+                                                              "t":  0,
+                                                              "state":  "surrogate-proposed",
+                                                              "surrogateId":  "surr-0c3143248681",
+                                                              "displayName":  "DeepWork Agent 365 Environment",
+                                                              "prob":  1
+                                                          },
+                                                          {
+                                                              "t":  1,
+                                                              "state":  "evidence-detected",
+                                                              "surrogateId":  "surr-0c3143248681",
+                                                              "displayName":  "DeepWork Agent 365 Environment",
+                                                              "prob":  1,
+                                                              "evidence":  "OIDC discovery + SharePoint decoded drive GUIDs"
+                                                          },
+                                                          {
+                                                              "t":  2,
+                                                              "state":  "canonical-bound",
+                                                              "surrogateStripped":  "surr-0c3143248681",
+                                                              "canonicalBinding":  "Default-fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                              "prob":  1,
+                                                              "action":  "Dissociated surrogate placeholder; derived deterministic tenant binding target"
+                                                          },
+                                                          {
+                                                              "t":  3,
+                                                              "state":  "fulfillment-blocked",
+                                                              "canonicalBinding":  "Default-fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                              "prob":  1,
+                                                              "evidence":  "HTTP 401 challenge header detected (WWW-Authenticate: Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\")"
+                                                          }
+                                                      ],
+                                      "finalState":  "fulfillment-blocked"
+                                  },
+                                  {
+                                      "object":  "DeepWork OAuth Vault Reference",
+                                      "surrogateId":  "surr-87cc69126897",
+                                      "transitions":  [
+                                                          {
+                                                              "t":  0,
+                                                              "state":  "surrogate-proposed",
+                                                              "surrogateId":  "surr-87cc69126897",
+                                                              "displayName":  "DeepWork OAuth Vault Reference",
+                                                              "prob":  1
+                                                          },
+                                                          {
+                                                              "t":  1,
+                                                              "state":  "evidence-detected",
+                                                              "surrogateId":  "surr-87cc69126897",
+                                                              "displayName":  "DeepWork OAuth Vault Reference",
+                                                              "prob":  1,
+                                                              "evidence":  "OIDC discovery + SharePoint decoded drive GUIDs"
+                                                          },
+                                                          {
+                                                              "t":  2,
+                                                              "state":  "canonical-bound",
+                                                              "surrogateStripped":  "surr-87cc69126897",
+                                                              "canonicalBinding":  "cr_hds_entra_oauth_vault_8c4f1d2e",
+                                                              "prob":  1,
+                                                              "action":  "Dissociated surrogate placeholder; derived deterministic tenant binding target"
+                                                          },
+                                                          {
+                                                              "t":  3,
+                                                              "state":  "fulfillment-blocked",
+                                                              "canonicalBinding":  "cr_hds_entra_oauth_vault_8c4f1d2e",
+                                                              "prob":  1,
+                                                              "evidence":  "HTTP 401 challenge header detected (WWW-Authenticate: Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\")"
+                                                          }
+                                                      ],
+                                      "finalState":  "fulfillment-blocked"
+                                  },
+                                  {
+                                      "object":  "DeepWork TEAMS MCP Registration",
+                                      "surrogateId":  "surr-7b5011eae2e8",
+                                      "transitions":  [
+                                                          {
+                                                              "t":  0,
+                                                              "state":  "surrogate-proposed",
+                                                              "surrogateId":  "surr-7b5011eae2e8",
+                                                              "displayName":  "DeepWork TEAMS MCP Registration",
+                                                              "prob":  1
+                                                          },
+                                                          {
+                                                              "t":  1,
+                                                              "state":  "evidence-detected",
+                                                              "surrogateId":  "surr-7b5011eae2e8",
+                                                              "displayName":  "DeepWork TEAMS MCP Registration",
+                                                              "prob":  1,
+                                                              "evidence":  "OIDC discovery + SharePoint decoded drive GUIDs"
+                                                          },
+                                                          {
+                                                              "t":  2,
+                                                              "state":  "canonical-bound",
+                                                              "surrogateStripped":  "surr-7b5011eae2e8",
+                                                              "canonicalBinding":  "reg-mcp-teams-agent365-fe99bbb3",
+                                                              "prob":  1,
+                                                              "action":  "Dissociated surrogate placeholder; derived deterministic tenant binding target"
+                                                          },
+                                                          {
+                                                              "t":  3,
+                                                              "state":  "fulfillment-blocked",
+                                                              "canonicalBinding":  "reg-mcp-teams-agent365-fe99bbb3",
+                                                              "prob":  1,
+                                                              "evidence":  "HTTP 401 challenge header detected (WWW-Authenticate: Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\")"
+                                                          }
+                                                      ],
+                                      "finalState":  "fulfillment-blocked"
+                                  },
+                                  {
+                                      "object":  "DeepWork CALENDAR MCP Registration",
+                                      "surrogateId":  "surr-beb32df87aca",
+                                      "transitions":  [
+                                                          {
+                                                              "t":  0,
+                                                              "state":  "surrogate-proposed",
+                                                              "surrogateId":  "surr-beb32df87aca",
+                                                              "displayName":  "DeepWork CALENDAR MCP Registration",
+                                                              "prob":  1
+                                                          },
+                                                          {
+                                                              "t":  1,
+                                                              "state":  "evidence-detected",
+                                                              "surrogateId":  "surr-beb32df87aca",
+                                                              "displayName":  "DeepWork CALENDAR MCP Registration",
+                                                              "prob":  1,
+                                                              "evidence":  "OIDC discovery + SharePoint decoded drive GUIDs"
+                                                          },
+                                                          {
+                                                              "t":  2,
+                                                              "state":  "canonical-bound",
+                                                              "surrogateStripped":  "surr-beb32df87aca",
+                                                              "canonicalBinding":  "reg-mcp-calendar-agent365-fe99bbb3",
+                                                              "prob":  1,
+                                                              "action":  "Dissociated surrogate placeholder; derived deterministic tenant binding target"
+                                                          },
+                                                          {
+                                                              "t":  3,
+                                                              "state":  "fulfillment-blocked",
+                                                              "canonicalBinding":  "reg-mcp-calendar-agent365-fe99bbb3",
+                                                              "prob":  1,
+                                                              "evidence":  "HTTP 401 challenge header detected (WWW-Authenticate: Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\")"
+                                                          }
+                                                      ],
+                                      "finalState":  "fulfillment-blocked"
+                                  },
+                                  {
+                                      "object":  "DeepWork ODSP MCP Registration",
+                                      "surrogateId":  "surr-75326c259e85",
+                                      "transitions":  [
+                                                          {
+                                                              "t":  0,
+                                                              "state":  "surrogate-proposed",
+                                                              "surrogateId":  "surr-75326c259e85",
+                                                              "displayName":  "DeepWork ODSP MCP Registration",
+                                                              "prob":  1
+                                                          },
+                                                          {
+                                                              "t":  1,
+                                                              "state":  "evidence-detected",
+                                                              "surrogateId":  "surr-75326c259e85",
+                                                              "displayName":  "DeepWork ODSP MCP Registration",
+                                                              "prob":  1,
+                                                              "evidence":  "OIDC discovery + SharePoint decoded drive GUIDs"
+                                                          },
+                                                          {
+                                                              "t":  2,
+                                                              "state":  "canonical-bound",
+                                                              "surrogateStripped":  "surr-75326c259e85",
+                                                              "canonicalBinding":  "reg-mcp-odsp-remote-fe99bbb3",
+                                                              "prob":  1,
+                                                              "action":  "Dissociated surrogate placeholder; derived deterministic tenant binding target"
+                                                          },
+                                                          {
+                                                              "t":  3,
+                                                              "state":  "fulfillment-blocked",
+                                                              "canonicalBinding":  "reg-mcp-odsp-remote-fe99bbb3",
+                                                              "prob":  1,
+                                                              "evidence":  "HTTP 401 challenge header detected (WWW-Authenticate: Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\")"
+                                                          }
+                                                      ],
+                                      "finalState":  "fulfillment-blocked"
+                                  }
+                              ],
+    "administrativeFulfillmentPackage":  {
+                                             "targetSystem":  "ServiceNow Microsoft 365 Service Request / Azure Enterprise Application Consent",
+                                             "accountableRoles":  [
+                                                                      "Global Administrator (Microsoft Entra ID)",
+                                                                      "Application Administrator (Microsoft Entra ID)",
+                                                                      "Power Platform Administrator (Microsoft Power Platform)"
+                                                                  ],
+                                             "ticketPayload":  {
+                                                                   "requestType":  "Copilot \u0026 Agent 365 Admin Consent \u0026 Environment Binding",
+                                                                   "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                                   "applications":  [
+                                                                                        {
+                                                                                            "name":  "HubCore Declarative Agent",
+                                                                                            "appId":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e",
+                                                                                            "action":  "Enable in Copilot Studio / Work IQ catalog"
+                                                                                        },
+                                                                                        {
+                                                                                            "name":  "DeepWork SharePoint MoE Orchestrator",
+                                                                                            "appId":  "8c4f1d2e-9b73-4f18-a610-3e92c54a7d01",
+                                                                                            "action":  "Grant admin consent for delegated permissions",
+                                                                                            "requestedScopes":  [
+                                                                                                                    "Application.Read.All",
+                                                                                                                    "DelegatedPermissionGrant.Read.All"
+                                                                                                                ]
+                                                                                        }
+                                                                                    ],
+                                                                   "powerPlatformEnvironment":  {
+                                                                                                    "candidateEnvironmentId":  "Default-fe99bbb3-bdc3-4260-998e-c28159c895a2",
+                                                                                                    "action":  "Authorize connection references and Agent 365 MCP server endpoints"
+                                                                                                }
+                                                               }
+                                         }
+}
