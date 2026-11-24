@@ -1,0 +1,29 @@
+{
+  "deepwork-sharepoint-governance": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": ".*(sp_write_artifact|sp_create_folder|sp_upload_from_url|sp_copy_drive_item|moe_forge_tool|set_config_value|start_process|write_file|edit_block).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\hooks\\audit_and_guard.ps1",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*(sp_|moe_|set_config_value|start_process|edit_block|write_file).*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\hooks\\audit_and_guard.ps1",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

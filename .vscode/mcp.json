@@ -1,0 +1,83 @@
+{
+  "servers": {
+    "deepwork-sharepoint-moe": {
+      "type": "stdio",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\mcp\\sharepoint_moe_mcp.ps1"
+      ],
+      "env": {
+        "DEEPWORK_ROOT": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork",
+        "DEEPWORK_DEFAULT_CONNECTION": "analyst-lead-handoff-artifacts"
+      }
+    },
+    "desktop-commander": {
+      "type": "stdio",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\mcp\\desktop_commander_mcp.ps1"
+      ],
+      "env": {
+        "DEEPWORK_ROOT": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork"
+      }
+    },
+    "teams-agent365": {
+      "type": "stdio",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\mcp\\teams_agent365_mcp.ps1"
+      ],
+      "env": {
+        "DEEPWORK_ROOT": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork"
+      }
+    },
+    "calendar-agent365": {
+      "type": "stdio",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\mcp\\calendar_agent365_mcp.ps1"
+      ],
+      "env": {
+        "DEEPWORK_ROOT": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork"
+      }
+    },
+    "m365-copilot-deepmap": {
+      "type": "stdio",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\mcp\\m365_copilot_deepmap_mcp.ps1"
+      ],
+      "env": {
+        "DEEPWORK_ROOT": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork"
+      }
+    },
+    "microsoft-learn": {
+      "type": "http",
+      "url": "https://learn.microsoft.com/api/mcp"
+    },
+    "ado-remote-mcp": {
+      "type": "http",
+      "url": "https://mcp.dev.azure.com/{organization}"
+    }
+  }
+}
