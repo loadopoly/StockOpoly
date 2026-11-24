@@ -1,0 +1,375 @@
+{
+    "envelope":  {
+                     "type":  "OSQ_FORECAST_CLEANSED",
+                     "version":  "1.0.0",
+                     "timestampUtc":  "2026-11-21T14:42:07.6336518Z",
+                     "batchId":  "BATCH-20261121-001"
+                 },
+    "summary":  {
+                    "batchId":  "BATCH-20261121-001",
+                    "inputLinesCount":  4,
+                    "cleansedLinesCount":  4,
+                    "duplicatesEliminated":  0,
+                    "deltasIdentified":  18,
+                    "prorationFactorApplied":  0.75
+                },
+    "cleansedDemandLines":  [
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-001",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-HVAC-3001",
+                                    "description":  "High-Efficiency Commercial Air Handler",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  3,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "rawQuantity":  10,
+                                                               "cleansedQuantity":  7.5,
+                                                               "prorated":  true,
+                                                               "deltaVsPrevious":  -2.5
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "rawQuantity":  10,
+                                                               "cleansedQuantity":  10,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  0
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "rawQuantity":  15,
+                                                               "cleansedQuantity":  15,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  5
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "rawQuantity":  15,
+                                                               "cleansedQuantity":  15,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  5
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "rawQuantity":  20,
+                                                               "cleansedQuantity":  20,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  20
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "rawQuantity":  20,
+                                                               "cleansedQuantity":  20,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  20
+                                                           },
+                                                           {
+                                                               "week":  7,
+                                                               "rawQuantity":  20,
+                                                               "cleansedQuantity":  20,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  20
+                                                           },
+                                                           {
+                                                               "week":  8,
+                                                               "rawQuantity":  20,
+                                                               "cleansedQuantity":  20,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  20
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  true,
+                                    "frontLoadWeeks":  2,
+                                    "historicalActualMonthlyAvg":  45,
+                                    "salesRepConfidence":  0.95,
+                                    "replacementSku":  null,
+                                    "replacementEffectiveWeek":  null,
+                                    "source":  "CPQ"
+                                },
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-002",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-ELEC-1001",
+                                    "description":  "Industrial Conduit Relay 200A (Legacy SKU - Pending Replacement)",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  2,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "rawQuantity":  50,
+                                                               "cleansedQuantity":  37.5,
+                                                               "prorated":  true,
+                                                               "deltaVsPrevious":  -12.5
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "rawQuantity":  50,
+                                                               "cleansedQuantity":  50,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  0
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "rawQuantity":  50,
+                                                               "cleansedQuantity":  50,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  50
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "rawQuantity":  50,
+                                                               "cleansedQuantity":  50,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  50
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  false,
+                                    "frontLoadWeeks":  0,
+                                    "historicalActualMonthlyAvg":  180,
+                                    "salesRepConfidence":  0.88,
+                                    "replacementSku":  "SKU-ELEC-2001",
+                                    "replacementEffectiveWeek":  3,
+                                    "source":  "CPQ"
+                                },
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-003",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-VALV-9900",
+                                    "description":  "Imported Cryogenic Valve Assembly",
+                                    "origin":  "IMPORT",
+                                    "leadTimeWeeks":  16,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "rawQuantity":  200,
+                                                               "cleansedQuantity":  150,
+                                                               "prorated":  true,
+                                                               "deltaVsPrevious":  150
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "rawQuantity":  250,
+                                                               "cleansedQuantity":  250,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  250
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "rawQuantity":  300,
+                                                               "cleansedQuantity":  300,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  300
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "rawQuantity":  350,
+                                                               "cleansedQuantity":  350,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  350
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "rawQuantity":  400,
+                                                               "cleansedQuantity":  400,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  400
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "rawQuantity":  400,
+                                                               "cleansedQuantity":  400,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  400
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  true,
+                                    "frontLoadWeeks":  4,
+                                    "historicalActualMonthlyAvg":  60,
+                                    "salesRepConfidence":  0.9,
+                                    "replacementSku":  null,
+                                    "replacementEffectiveWeek":  null,
+                                    "source":  "CPQ"
+                                },
+                                {
+                                    "quoteId":  "SFDC-2026-9041",
+                                    "lineId":  "SF-001",
+                                    "customer":  "Skanska USA Building",
+                                    "sku":  "SKU-PIPE-4002",
+                                    "description":  "Schedule 40 Carbon Steel Seamless Pipe 4-in",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  4,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  3,
+                                                               "rawQuantity":  80,
+                                                               "cleansedQuantity":  80,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  0
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "rawQuantity":  80,
+                                                               "cleansedQuantity":  80,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  0
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "rawQuantity":  100,
+                                                               "cleansedQuantity":  100,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  100
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "rawQuantity":  100,
+                                                               "cleansedQuantity":  100,
+                                                               "prorated":  false,
+                                                               "deltaVsPrevious":  100
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  false,
+                                    "frontLoadWeeks":  0,
+                                    "historicalActualMonthlyAvg":  320,
+                                    "salesRepConfidence":  0.85,
+                                    "replacementSku":  null,
+                                    "replacementEffectiveWeek":  null,
+                                    "source":  "Salesforce"
+                                }
+                            ],
+    "deduplicatedExclusions":  [
+
+                               ],
+    "deltaAudit":  [
+                       {
+                           "sku":  "SKU-HVAC-3001",
+                           "week":  1,
+                           "previousQty":  10,
+                           "newQty":  7.5,
+                           "delta":  -2.5
+                       },
+                       {
+                           "sku":  "SKU-HVAC-3001",
+                           "week":  3,
+                           "previousQty":  10,
+                           "newQty":  15,
+                           "delta":  5
+                       },
+                       {
+                           "sku":  "SKU-HVAC-3001",
+                           "week":  4,
+                           "previousQty":  10,
+                           "newQty":  15,
+                           "delta":  5
+                       },
+                       {
+                           "sku":  "SKU-HVAC-3001",
+                           "week":  5,
+                           "previousQty":  0,
+                           "newQty":  20,
+                           "delta":  20
+                       },
+                       {
+                           "sku":  "SKU-HVAC-3001",
+                           "week":  6,
+                           "previousQty":  0,
+                           "newQty":  20,
+                           "delta":  20
+                       },
+                       {
+                           "sku":  "SKU-HVAC-3001",
+                           "week":  7,
+                           "previousQty":  0,
+                           "newQty":  20,
+                           "delta":  20
+                       },
+                       {
+                           "sku":  "SKU-HVAC-3001",
+                           "week":  8,
+                           "previousQty":  0,
+                           "newQty":  20,
+                           "delta":  20
+                       },
+                       {
+                           "sku":  "SKU-ELEC-1001",
+                           "week":  1,
+                           "previousQty":  50,
+                           "newQty":  37.5,
+                           "delta":  -12.5
+                       },
+                       {
+                           "sku":  "SKU-ELEC-1001",
+                           "week":  3,
+                           "previousQty":  0,
+                           "newQty":  50,
+                           "delta":  50
+                       },
+                       {
+                           "sku":  "SKU-ELEC-1001",
+                           "week":  4,
+                           "previousQty":  0,
+                           "newQty":  50,
+                           "delta":  50
+                       },
+                       {
+                           "sku":  "SKU-VALV-9900",
+                           "week":  1,
+                           "previousQty":  0,
+                           "newQty":  150,
+                           "delta":  150
+                       },
+                       {
+                           "sku":  "SKU-VALV-9900",
+                           "week":  2,
+                           "previousQty":  0,
+                           "newQty":  250,
+                           "delta":  250
+                       },
+                       {
+                           "sku":  "SKU-VALV-9900",
+                           "week":  3,
+                           "previousQty":  0,
+                           "newQty":  300,
+                           "delta":  300
+                       },
+                       {
+                           "sku":  "SKU-VALV-9900",
+                           "week":  4,
+                           "previousQty":  0,
+                           "newQty":  350,
+                           "delta":  350
+                       },
+                       {
+                           "sku":  "SKU-VALV-9900",
+                           "week":  5,
+                           "previousQty":  0,
+                           "newQty":  400,
+                           "delta":  400
+                       },
+                       {
+                           "sku":  "SKU-VALV-9900",
+                           "week":  6,
+                           "previousQty":  0,
+                           "newQty":  400,
+                           "delta":  400
+                       },
+                       {
+                           "sku":  "SKU-PIPE-4002",
+                           "week":  5,
+                           "previousQty":  0,
+                           "newQty":  100,
+                           "delta":  100
+                       },
+                       {
+                           "sku":  "SKU-PIPE-4002",
+                           "week":  6,
+                           "previousQty":  0,
+                           "newQty":  100,
+                           "delta":  100
+                       }
+                   ]
+}

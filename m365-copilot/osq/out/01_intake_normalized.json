@@ -1,0 +1,209 @@
+{
+    "envelope":  {
+                     "type":  "OSQ_INTAKE_STREAM",
+                     "version":  "1.0.0",
+                     "timestampUtc":  "2026-11-21T14:42:07.5397106Z",
+                     "batchId":  "BATCH-20261121-001",
+                     "horizonWeeks":  26
+                 },
+    "summary":  {
+                    "total_quotes_received":  3,
+                    "accepted_quotes":  2,
+                    "ineligible_quotes":  1,
+                    "total_lines_accepted":  4,
+                    "total_lines_ineligible":  1,
+                    "total_units_raw":  2590
+                },
+    "acceptedDemandLines":  [
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-001",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-HVAC-3001",
+                                    "description":  "High-Efficiency Commercial Air Handler",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  3,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "quantity":  10,
+                                                               "currentMonthProrated":  true
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "quantity":  10,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "quantity":  15,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "quantity":  15,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "quantity":  20,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "quantity":  20,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  7,
+                                                               "quantity":  20,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  8,
+                                                               "quantity":  20,
+                                                               "currentMonthProrated":  false
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  true,
+                                    "frontLoadWeeks":  2,
+                                    "historicalActualMonthlyAvg":  45,
+                                    "salesRepConfidence":  0.95,
+                                    "replacementSku":  null,
+                                    "replacementEffectiveWeek":  null,
+                                    "source":  "CPQ"
+                                },
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-002",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-ELEC-1001",
+                                    "description":  "Industrial Conduit Relay 200A (Legacy SKU - Pending Replacement)",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  2,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "quantity":  50,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "quantity":  50,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "quantity":  50,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "quantity":  50,
+                                                               "currentMonthProrated":  false
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  false,
+                                    "frontLoadWeeks":  0,
+                                    "historicalActualMonthlyAvg":  180,
+                                    "salesRepConfidence":  0.88,
+                                    "replacementSku":  "SKU-ELEC-2001",
+                                    "replacementEffectiveWeek":  3,
+                                    "source":  "CPQ"
+                                },
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-003",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-VALV-9900",
+                                    "description":  "Imported Cryogenic Valve Assembly",
+                                    "origin":  "IMPORT",
+                                    "leadTimeWeeks":  16,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "quantity":  200,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "quantity":  250,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "quantity":  300,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "quantity":  350,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "quantity":  400,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "quantity":  400,
+                                                               "currentMonthProrated":  false
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  true,
+                                    "frontLoadWeeks":  4,
+                                    "historicalActualMonthlyAvg":  60,
+                                    "salesRepConfidence":  0.9,
+                                    "replacementSku":  null,
+                                    "replacementEffectiveWeek":  null,
+                                    "source":  "CPQ"
+                                },
+                                {
+                                    "quoteId":  "SFDC-2026-9041",
+                                    "lineId":  "SF-001",
+                                    "customer":  "Skanska USA Building",
+                                    "sku":  "SKU-PIPE-4002",
+                                    "description":  "Schedule 40 Carbon Steel Seamless Pipe 4-in",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  4,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  3,
+                                                               "quantity":  80,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "quantity":  80,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "quantity":  100,
+                                                               "currentMonthProrated":  false
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "quantity":  100,
+                                                               "currentMonthProrated":  false
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  false,
+                                    "frontLoadWeeks":  0,
+                                    "historicalActualMonthlyAvg":  320,
+                                    "salesRepConfidence":  0.85,
+                                    "replacementSku":  null,
+                                    "replacementEffectiveWeek":  null,
+                                    "source":  "Salesforce"
+                                }
+                            ],
+    "ineligibleExclusions":  [
+                                 {
+                                     "quoteId":  "CPQ-2026-8899",
+                                     "lineId":  "LN-999",
+                                     "sku":  "SKU-PUMP-5001",
+                                     "reason":  "Quote status \u0027DRAFT\u0027 is ineligible for forecast publication (accepted quotes only)."
+                                 }
+                             ]
+}

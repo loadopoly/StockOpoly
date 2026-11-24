@@ -1,0 +1,283 @@
+{
+    "envelope":  {
+                     "type":  "OSQ_GOVERNANCE_DECISION",
+                     "version":  "1.0.0",
+                     "timestampUtc":  "2026-11-21T14:42:07.6839702Z",
+                     "batchId":  "BATCH-20261121-001",
+                     "governanceMode":  "adaptive",
+                     "state":  "PARTIALLY_APPROVED"
+                 },
+    "summary":  {
+                    "batchId":  "BATCH-20261121-001",
+                    "governanceMode":  "adaptive",
+                    "emergencyBrakeTripped":  true,
+                    "totalLinesEvaluated":  5,
+                    "linesApproved":  4,
+                    "linesHeldForApproval":  1,
+                    "approvalRequestsCount":  1
+                },
+    "approvedDemandLines":  [
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-001",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-HVAC-3001",
+                                    "description":  "High-Efficiency Commercial Air Handler",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  3,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "cleansedQuantity":  7.5,
+                                                               "curatedQuantity":  7.5,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "cleansedQuantity":  10,
+                                                               "curatedQuantity":  10,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "cleansedQuantity":  15,
+                                                               "curatedQuantity":  15,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "cleansedQuantity":  15,
+                                                               "curatedQuantity":  15,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "cleansedQuantity":  20,
+                                                               "curatedQuantity":  20,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "cleansedQuantity":  20,
+                                                               "curatedQuantity":  20,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  7,
+                                                               "cleansedQuantity":  20,
+                                                               "curatedQuantity":  20,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  8,
+                                                               "cleansedQuantity":  20,
+                                                               "curatedQuantity":  20,
+                                                               "suppressionApplied":  false
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  true,
+                                    "frontLoadWeeks":  2,
+                                    "historicalActualMonthlyAvg":  45,
+                                    "salesRepConfidence":  0.95,
+                                    "quipuConfidenceScore":  0.939,
+                                    "leadTimeSensitivity":  "DOMESTIC_AGILE",
+                                    "isOverForecast":  false,
+                                    "frontLoadApproved":  true
+                                },
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-002",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-ELEC-1001",
+                                    "description":  "Industrial Conduit Relay 200A (Legacy SKU - Pending Replacement)",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  2,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  1,
+                                                               "cleansedQuantity":  37.5,
+                                                               "curatedQuantity":  37.5,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  2,
+                                                               "cleansedQuantity":  50,
+                                                               "curatedQuantity":  50,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  3,
+                                                               "cleansedQuantity":  50,
+                                                               "curatedQuantity":  0,
+                                                               "suppressionApplied":  false,
+                                                               "skuSubstitutedTo":  "SKU-ELEC-2001"
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "cleansedQuantity":  50,
+                                                               "curatedQuantity":  0,
+                                                               "suppressionApplied":  false,
+                                                               "skuSubstitutedTo":  "SKU-ELEC-2001"
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  false,
+                                    "frontLoadWeeks":  0,
+                                    "historicalActualMonthlyAvg":  180,
+                                    "salesRepConfidence":  0.88,
+                                    "quipuConfidenceScore":  0.873,
+                                    "leadTimeSensitivity":  "DOMESTIC_AGILE",
+                                    "isOverForecast":  false,
+                                    "frontLoadApproved":  false
+                                },
+                                {
+                                    "quoteId":  "CPQ-2026-8812",
+                                    "lineId":  "LN-002-SUB",
+                                    "customer":  "Turner Construction - Reno Logistics Center",
+                                    "sku":  "SKU-ELEC-2001",
+                                    "description":  "Auto-substituted replacement for SKU-ELEC-1001",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  2,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  3,
+                                                               "cleansedQuantity":  50,
+                                                               "curatedQuantity":  50,
+                                                               "suppressionApplied":  false,
+                                                               "skuSubstitutedFrom":  "SKU-ELEC-1001"
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "cleansedQuantity":  50,
+                                                               "curatedQuantity":  50,
+                                                               "suppressionApplied":  false,
+                                                               "skuSubstitutedFrom":  "SKU-ELEC-1001"
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  false,
+                                    "frontLoadWeeks":  0,
+                                    "historicalActualMonthlyAvg":  180,
+                                    "salesRepConfidence":  0.88,
+                                    "quipuConfidenceScore":  0.873,
+                                    "derivedFromReplacement":  true,
+                                    "originalSku":  "SKU-ELEC-1001",
+                                    "source":  "CPQ",
+                                    "leadTimeSensitivity":  "DOMESTIC_AGILE",
+                                    "isOverForecast":  false,
+                                    "frontLoadApproved":  false
+                                },
+                                {
+                                    "quoteId":  "SFDC-2026-9041",
+                                    "lineId":  "SF-001",
+                                    "customer":  "Skanska USA Building",
+                                    "sku":  "SKU-PIPE-4002",
+                                    "description":  "Schedule 40 Carbon Steel Seamless Pipe 4-in",
+                                    "origin":  "DOMESTIC",
+                                    "leadTimeWeeks":  4,
+                                    "weeklyForecast":  [
+                                                           {
+                                                               "week":  3,
+                                                               "cleansedQuantity":  80,
+                                                               "curatedQuantity":  80,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  4,
+                                                               "cleansedQuantity":  80,
+                                                               "curatedQuantity":  80,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  5,
+                                                               "cleansedQuantity":  100,
+                                                               "curatedQuantity":  100,
+                                                               "suppressionApplied":  false
+                                                           },
+                                                           {
+                                                               "week":  6,
+                                                               "cleansedQuantity":  100,
+                                                               "curatedQuantity":  100,
+                                                               "suppressionApplied":  false
+                                                           }
+                                                       ],
+                                    "frontLoadRequested":  false,
+                                    "frontLoadWeeks":  0,
+                                    "historicalActualMonthlyAvg":  320,
+                                    "salesRepConfidence":  0.85,
+                                    "quipuConfidenceScore":  0.85,
+                                    "leadTimeSensitivity":  "DOMESTIC_AGILE",
+                                    "isOverForecast":  false,
+                                    "frontLoadApproved":  false
+                                }
+                            ],
+    "heldDemandLines":  [
+                            {
+                                "quoteId":  "CPQ-2026-8812",
+                                "lineId":  "LN-003",
+                                "customer":  "Turner Construction - Reno Logistics Center",
+                                "sku":  "SKU-VALV-9900",
+                                "description":  "Imported Cryogenic Valve Assembly",
+                                "origin":  "IMPORT",
+                                "leadTimeWeeks":  16,
+                                "weeklyForecast":  [
+                                                       {
+                                                           "week":  1,
+                                                           "cleansedQuantity":  150,
+                                                           "curatedQuantity":  21,
+                                                           "suppressionApplied":  true
+                                                       },
+                                                       {
+                                                           "week":  2,
+                                                           "cleansedQuantity":  250,
+                                                           "curatedQuantity":  21,
+                                                           "suppressionApplied":  true
+                                                       },
+                                                       {
+                                                           "week":  3,
+                                                           "cleansedQuantity":  300,
+                                                           "curatedQuantity":  21,
+                                                           "suppressionApplied":  true
+                                                       },
+                                                       {
+                                                           "week":  4,
+                                                           "cleansedQuantity":  350,
+                                                           "curatedQuantity":  21,
+                                                           "suppressionApplied":  true
+                                                       },
+                                                       {
+                                                           "week":  5,
+                                                           "cleansedQuantity":  400,
+                                                           "curatedQuantity":  21,
+                                                           "suppressionApplied":  true
+                                                       },
+                                                       {
+                                                           "week":  6,
+                                                           "cleansedQuantity":  400,
+                                                           "curatedQuantity":  21,
+                                                           "suppressionApplied":  true
+                                                       }
+                                                   ],
+                                "frontLoadRequested":  true,
+                                "frontLoadWeeks":  4,
+                                "historicalActualMonthlyAvg":  60,
+                                "salesRepConfidence":  0.9,
+                                "quipuConfidenceScore":  0.15,
+                                "leadTimeSensitivity":  "CRITICAL_IMPORT_SENSITIVITY",
+                                "isOverForecast":  true,
+                                "frontLoadApproved":  false
+                            }
+                        ],
+    "emergencyBrakeReasons":  [
+                                  "EMERGENCY BRAKE: SKU SKU-VALV-9900 (Quote CPQ-2026-8812) confidence 0.15 is below threshold 0.25."
+                              ],
+    "pendingApprovalRequests":  [
+                                    {
+                                        "approvalId":  "APPR-BATCH-20261121-001-SKU-VALV-9900",
+                                        "sku":  "SKU-VALV-9900",
+                                        "quoteId":  "CPQ-2026-8812",
+                                        "type":  "LOW_CONFIDENCE_EXCEPTION",
+                                        "confidence":  0.15,
+                                        "status":  "PENDING_PLANNER_REVIEW",
+                                        "recommendedAction":  "Hold demand publication until sales verification."
+                                    }
+                                ]
+}

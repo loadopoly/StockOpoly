@@ -1,0 +1,20 @@
+{
+  "batchId": "BATCH-20261114-099",
+  "publicationTimestamp": "2026-11-14T10:00:00Z",
+  "publishedWeeklyDemand": {
+    "SKU-HVAC-3001": {
+      "1": 10,
+      "2": 10,
+      "3": 10,
+      "4": 10
+    },
+    "SKU-ELEC-1001": {
+      "1": 50,
+      "2": 50
+    },
+    "SKU-PIPE-4002": {
+      "3": 80,
+      "4": 80
+    }
+  }
+}

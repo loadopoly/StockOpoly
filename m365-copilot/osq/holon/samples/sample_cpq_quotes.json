@@ -1,0 +1,133 @@
+{
+  "sourceSystem": "CPQ_SALESFORCE_INTEGRATED",
+  "batchId": "BATCH-20261121-001",
+  "publicationTimestamp": "2026-11-21T10:00:00Z",
+  "planningHorizonMonths": 6,
+  "horizonWeeks": 26,
+  "quotes": [
+    {
+      "quoteId": "CPQ-2026-8812",
+      "source": "CPQ",
+      "customer": "Turner Construction - Reno Logistics Center",
+      "status": "ACCEPTED",
+      "eligibility": "FORECAST_ELIGIBLE",
+      "createdDate": "2026-11-15T08:30:00Z",
+      "acceptedDate": "2026-11-20T14:15:00Z",
+      "requestedDeliveryStart": "2026-12-01",
+      "lines": [
+        {
+          "lineId": "LN-001",
+          "sku": "SKU-HVAC-3001",
+          "description": "High-Efficiency Commercial Air Handler",
+          "origin": "DOMESTIC",
+          "leadTimeWeeks": 3,
+          "weeklyForecast": [
+            {"week": 1, "quantity": 10, "currentMonthProrated": true},
+            {"week": 2, "quantity": 10},
+            {"week": 3, "quantity": 15},
+            {"week": 4, "quantity": 15},
+            {"week": 5, "quantity": 20},
+            {"week": 6, "quantity": 20},
+            {"week": 7, "quantity": 20},
+            {"week": 8, "quantity": 20}
+          ],
+          "frontLoadRequested": true,
+          "frontLoadWeeks": 2,
+          "historicalActualMonthlyAvg": 45,
+          "salesRepConfidence": 0.95
+        },
+        {
+          "lineId": "LN-002",
+          "sku": "SKU-ELEC-1001",
+          "description": "Industrial Conduit Relay 200A (Legacy SKU - Pending Replacement)",
+          "origin": "DOMESTIC",
+          "leadTimeWeeks": 2,
+          "weeklyForecast": [
+            {"week": 1, "quantity": 50},
+            {"week": 2, "quantity": 50},
+            {"week": 3, "quantity": 50},
+            {"week": 4, "quantity": 50}
+          ],
+          "frontLoadRequested": false,
+          "replacementSku": "SKU-ELEC-2001",
+          "replacementEffectiveWeek": 3,
+          "historicalActualMonthlyAvg": 180,
+          "salesRepConfidence": 0.88
+        },
+        {
+          "lineId": "LN-003",
+          "sku": "SKU-VALV-9900",
+          "description": "Imported Cryogenic Valve Assembly",
+          "origin": "IMPORT",
+          "leadTimeWeeks": 16,
+          "weeklyForecast": [
+            {"week": 1, "quantity": 200},
+            {"week": 2, "quantity": 250},
+            {"week": 3, "quantity": 300},
+            {"week": 4, "quantity": 350},
+            {"week": 5, "quantity": 400},
+            {"week": 6, "quantity": 400}
+          ],
+          "frontLoadRequested": true,
+          "frontLoadWeeks": 4,
+          "historicalActualMonthlyAvg": 60,
+          "salesRepConfidence": 0.90,
+          "notes": "Known inflated sales forecast (>200% historical run-rate; tests 70%+ over-forecast suppression)"
+        }
+      ]
+    },
+    {
+      "quoteId": "SFDC-2026-9041",
+      "source": "Salesforce",
+      "customer": "Skanska USA Building",
+      "status": "ACCEPTED",
+      "eligibility": "FORECAST_ELIGIBLE",
+      "createdDate": "2026-11-18T11:00:00Z",
+      "acceptedDate": "2026-11-20T16:45:00Z",
+      "requestedDeliveryStart": "2026-12-15",
+      "lines": [
+        {
+          "lineId": "SF-001",
+          "sku": "SKU-PIPE-4002",
+          "description": "Schedule 40 Carbon Steel Seamless Pipe 4-in",
+          "origin": "DOMESTIC",
+          "leadTimeWeeks": 4,
+          "weeklyForecast": [
+            {"week": 3, "quantity": 80},
+            {"week": 4, "quantity": 80},
+            {"week": 5, "quantity": 100},
+            {"week": 6, "quantity": 100}
+          ],
+          "frontLoadRequested": false,
+          "historicalActualMonthlyAvg": 320,
+          "salesRepConfidence": 0.85
+        }
+      ]
+    },
+    {
+      "quoteId": "CPQ-2026-8899",
+      "source": "CPQ",
+      "customer": "Preliminary Bidder Inc",
+      "status": "DRAFT",
+      "eligibility": "INELIGIBLE_UNACCEPTED",
+      "createdDate": "2026-11-20T09:00:00Z",
+      "acceptedDate": null,
+      "requestedDeliveryStart": "2027-01-10",
+      "lines": [
+        {
+          "lineId": "LN-999",
+          "sku": "SKU-PUMP-5001",
+          "description": "Centrifugal Booster Pump",
+          "origin": "IMPORT",
+          "leadTimeWeeks": 12,
+          "weeklyForecast": [
+            {"week": 8, "quantity": 25}
+          ],
+          "frontLoadRequested": false,
+          "historicalActualMonthlyAvg": 10,
+          "salesRepConfidence": 0.40
+        }
+      ]
+    }
+  ]
+}

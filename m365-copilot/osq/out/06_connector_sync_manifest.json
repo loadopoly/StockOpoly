@@ -1,0 +1,203 @@
+{
+    "envelope":  {
+                     "type":  "OSQ_CONNECTOR_SYNC_MANIFEST",
+                     "version":  "1.0.0",
+                     "timestampUtc":  "2026-11-21T14:42:07.7303636Z",
+                     "batchId":  "BATCH-20261121-001",
+                     "connectors":  [
+                                        "BLUE_YONDER",
+                                        "SAP_RESERVATIONS"
+                                    ]
+                 },
+    "summary":  {
+                    "batchId":  "BATCH-20261121-001",
+                    "plantId":  "PLANT-1010",
+                    "blueYonderRecordsCount":  14,
+                    "sapReservationsCount":  4,
+                    "status":  "READY_FOR_PUBLICATION"
+                },
+    "blueYonderConnectorExport":  [
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-ELEC-1001",
+                                          "planningBucket":  "W01",
+                                          "quantity":  37.5,
+                                          "confidenceFactor":  0.873,
+                                          "leadTimeWeeks":  2,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-ELEC-1001",
+                                          "planningBucket":  "W02",
+                                          "quantity":  50,
+                                          "confidenceFactor":  0.873,
+                                          "leadTimeWeeks":  2,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-ELEC-2001",
+                                          "planningBucket":  "W03",
+                                          "quantity":  50,
+                                          "confidenceFactor":  0.873,
+                                          "leadTimeWeeks":  2,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-ELEC-2001",
+                                          "planningBucket":  "W04",
+                                          "quantity":  50,
+                                          "confidenceFactor":  0.873,
+                                          "leadTimeWeeks":  2,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-HVAC-3001",
+                                          "planningBucket":  "W01",
+                                          "quantity":  32.5,
+                                          "confidenceFactor":  0.939,
+                                          "leadTimeWeeks":  3,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-HVAC-3001",
+                                          "planningBucket":  "W02",
+                                          "quantity":  15,
+                                          "confidenceFactor":  0.939,
+                                          "leadTimeWeeks":  3,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-HVAC-3001",
+                                          "planningBucket":  "W03",
+                                          "quantity":  20,
+                                          "confidenceFactor":  0.939,
+                                          "leadTimeWeeks":  3,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-HVAC-3001",
+                                          "planningBucket":  "W04",
+                                          "quantity":  20,
+                                          "confidenceFactor":  0.939,
+                                          "leadTimeWeeks":  3,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-HVAC-3001",
+                                          "planningBucket":  "W05",
+                                          "quantity":  20,
+                                          "confidenceFactor":  0.939,
+                                          "leadTimeWeeks":  3,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-HVAC-3001",
+                                          "planningBucket":  "W06",
+                                          "quantity":  20,
+                                          "confidenceFactor":  0.939,
+                                          "leadTimeWeeks":  3,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-PIPE-4002",
+                                          "planningBucket":  "W03",
+                                          "quantity":  80,
+                                          "confidenceFactor":  0.85,
+                                          "leadTimeWeeks":  4,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-PIPE-4002",
+                                          "planningBucket":  "W04",
+                                          "quantity":  80,
+                                          "confidenceFactor":  0.85,
+                                          "leadTimeWeeks":  4,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-PIPE-4002",
+                                          "planningBucket":  "W05",
+                                          "quantity":  100,
+                                          "confidenceFactor":  0.85,
+                                          "leadTimeWeeks":  4,
+                                          "sourceHolon":  "x_osq"
+                                      },
+                                      {
+                                          "recordType":  "WEEKLY_DEMAND",
+                                          "plantId":  "PLANT-1010",
+                                          "itemNumber":  "SKU-PIPE-4002",
+                                          "planningBucket":  "W06",
+                                          "quantity":  100,
+                                          "confidenceFactor":  0.85,
+                                          "leadTimeWeeks":  4,
+                                          "sourceHolon":  "x_osq"
+                                      }
+                                  ],
+    "sapReservationSynchronization":  [
+                                          {
+                                              "reservationNumber":  "RES-SAP-20261121-001-SKU-ELEC-1001",
+                                              "plant":  "PLANT-1010",
+                                              "storageLocation":  "0001",
+                                              "materialNumber":  "SKU-ELEC-1001",
+                                              "reservedQuantity":  87.5,
+                                              "requirementDate":  "2026-11-28",
+                                              "movementType":  "261",
+                                              "commitmentSource":  "CPQ_ACCEPTED_QUOTE"
+                                          },
+                                          {
+                                              "reservationNumber":  "RES-SAP-20261121-001-SKU-ELEC-2001",
+                                              "plant":  "PLANT-1010",
+                                              "storageLocation":  "0001",
+                                              "materialNumber":  "SKU-ELEC-2001",
+                                              "reservedQuantity":  100,
+                                              "requirementDate":  "2026-11-28",
+                                              "movementType":  "261",
+                                              "commitmentSource":  "CPQ_ACCEPTED_QUOTE"
+                                          },
+                                          {
+                                              "reservationNumber":  "RES-SAP-20261121-001-SKU-HVAC-3001",
+                                              "plant":  "PLANT-1010",
+                                              "storageLocation":  "0001",
+                                              "materialNumber":  "SKU-HVAC-3001",
+                                              "reservedQuantity":  87.5,
+                                              "requirementDate":  "2026-11-28",
+                                              "movementType":  "261",
+                                              "commitmentSource":  "CPQ_ACCEPTED_QUOTE"
+                                          },
+                                          {
+                                              "reservationNumber":  "RES-SAP-20261121-001-SKU-PIPE-4002",
+                                              "plant":  "PLANT-1010",
+                                              "storageLocation":  "0001",
+                                              "materialNumber":  "SKU-PIPE-4002",
+                                              "reservedQuantity":  160,
+                                              "requirementDate":  "2026-11-28",
+                                              "movementType":  "261",
+                                              "commitmentSource":  "CPQ_ACCEPTED_QUOTE"
+                                          }
+                                      ]
+}

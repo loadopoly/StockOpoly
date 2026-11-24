@@ -1,0 +1,43 @@
+{
+    "task":  {
+                 "taskId":  "task-5a935326e6dc",
+                 "source":  "x_hubcore",
+                 "target":  "x_osq",
+                 "operation":  "run-all",
+                 "state":  "COMPLETED",
+                 "timestampUtc":  "2026-11-21T14:42:07.7428380Z"
+             },
+    "result":  {
+                   "producer":  "x_osq",
+                   "status":  "SUCCESS",
+                   "summary":  {
+                                   "inputQuotesReceived":  3,
+                                   "acceptedQuotes":  2,
+                                   "ineligibleQuotesFiltered":  1,
+                                   "duplicatesEliminated":  0,
+                                   "deltasTracked":  18,
+                                   "quipuOverForecastSuppressed":  1,
+                                   "skuSubstitutionsExecuted":  1,
+                                   "emergencyBrakeTripped":  true,
+                                   "linesApproved":  4,
+                                   "linesHeld":  1,
+                                   "blueYonderSkusPublished":  4,
+                                   "blueYonderTotalUnits":  675,
+                                   "sapReservationsCreated":  4
+                               }
+               },
+    "event":  {
+                  "eventId":  "evt-2be59ad1c8e4",
+                  "type":  "osq.forecast_pipeline.completed",
+                  "producer":  "x_osq",
+                  "timestampUtc":  "2026-11-21T14:42:07.7474159Z"
+              },
+    "artifacts":  [
+                      "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\m365-copilot\\osq\\out\\01_intake_normalized.json",
+                      "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\m365-copilot\\osq\\out\\02_forecast_cleansed.json",
+                      "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\m365-copilot\\osq\\out\\03_quipu_curated.json",
+                      "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\m365-copilot\\osq\\out\\04_governance_decision.json",
+                      "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\m365-copilot\\osq\\out\\05_blue_yonder_transformed.json",
+                      "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\m365-copilot\\osq\\out\\06_connector_sync_manifest.json"
+                  ]
+}
