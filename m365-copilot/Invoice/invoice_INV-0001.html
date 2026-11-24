@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoice INV-0001 - Loadopoly LLC - HD Supply</title>
+  <style>
+    @page {
+      size: letter;
+      margin: 0.45in 0.55in;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #111827;
+      background: #f8fafc;
+      padding: 24px;
+    }
+    .invoice-wrapper {
+      max-width: 850px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 40px 48px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border-radius: 4px;
+    }
+    /* Toolbar for browser view */
+    .no-print-bar {
+      max-width: 850px;
+      margin: 0 auto 16px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 12px 20px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .btn {
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn:hover {
+      background: #0369a1;
+    }
+    /* Header layout matching PDF */
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 30px;
+    }
+    .invoice-title-block {
+      text-align: right;
+    }
+    .invoice-title {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+      color: #000000;
+    }
+    .meta-line {
+      font-size: 13.5px;
+      color: #111827;
+      line-height: 1.45;
+    }
+    .addresses-row {
+      display: flex;
+      gap: 120px;
+      margin-bottom: 32px;
+    }
+    .addr-col {
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #111827;
+    }
+    .addr-label {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #111827;
+    }
+    .addr-name {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: #000000;
+    }
+    /* Table styles matching PDF */
+    table.invoice-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+    }
+    table.invoice-table th {
+      background-color: #50555c;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 10px;
+      text-align: right;
+    }
+    table.invoice-table th.th-desc {
+      text-align: left;
+      width: 54%;
+    }
+    table.invoice-table th.th-rate { width: 9%; }
+    table.invoice-table th.th-break { width: 9%; }
+    table.invoice-table th.th-work { width: 9%; }
+    table.invoice-table th.th-ot { width: 7%; }
+    table.invoice-table th.th-amount { width: 12%; }
+
+    table.invoice-table td {
+      padding: 9px 10px;
+      font-size: 12.5px;
+      color: #111827;
+      vertical-align: top;
+      text-align: right;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    table.invoice-table td.td-desc {
+      text-align: left;
+    }
+    .item-header {
+      font-weight: 600;
+      color: #000000;
+      margin-bottom: 2px;
+    }
+    .item-subtext {
+      color: #27272a;
+      font-size: 12px;
+      line-height: 1.4;
+      white-space: pre-line;
+    }
+    /* Subtotal & Total */
+    tr.subtotal-row td {
+      border-top: 1.5px solid #cbd5e1;
+      border-bottom: none;
+      font-weight: 700;
+      padding-top: 12px;
+      padding-bottom: 10px;
+      font-size: 13px;
+    }
+    .footer-summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 14px;
+      padding: 0 10px;
+    }
+    .thank-you {
+      font-style: italic;
+      font-size: 13.5px;
+      color: #000000;
+    }
+    .total-block {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .total-label {
+      font-size: 16px;
+      font-weight: 700;
+      color: #000000;
+    }
+    .total-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: #000000;
+    }
+    .page-number {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .no-print-bar {
+        display: none !important;
+      }
+      .invoice-wrapper {
+        box-shadow: none;
+        padding: 0;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="no-print-bar">
+    <div>
+      <strong>Loadopoly LLC — Invoice INV-0001 (Updated with 18h 43m Autonomous App Creation Operation)</strong>
+    </div>
+    <div>
+      <button class="btn" onclick="window.print()">Print to PDF / Submit</button>
+    </div>
+  </div>
+
+  <div class="invoice-wrapper">
+    <!-- Header with Title & Addresses -->
+    <div class="header-row">
+      <div></div>
+      <div class="invoice-title-block">
+        <div class="invoice-title">Invoice</div>
+        <div class="meta-line"><strong>Invoice Number:</strong> INV-0001</div>
+        <div class="meta-line"><strong>Invoice Date:</strong> 11/21/2026</div>
+      </div>
+    </div>
+
+    <div class="addresses-row">
+      <div class="addr-col">
+        <div class="addr-label">From</div>
+        <div class="addr-name">Loadopoly LLC</div>
+        <div>634 Wallingford Rd</div>
+        <div>Unit 1F</div>
+        <div>+14436174612</div>
+        <div>adam.gard@loadopoly.com</div>
+        <div>www.loadopoly.com</div>
+      </div>
+      <div class="addr-col">
+        <div class="addr-label">Bill To</div>
+        <div class="addr-name">HD Supply</div>
+        <div>charles.betts@hdsupply.com</div>
+      </div>
+    </div>
+
+    <!-- Main Invoice Table matching exact format -->
+    <table class="invoice-table">
+      <thead>
+        <tr>
+          <th class="th-desc">Description</th>
+          <th class="th-rate">Rate</th>
+          <th class="th-break">Break</th>
+          <th class="th-work">Work</th>
+          <th class="th-ot">OT</th>
+          <th class="th-amount">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- Prior Item 1 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/16/2026 09:00 - 10:32, General</div>
+            <div class="item-subtext">Phone calls with Xavier, Om, Daniel</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>01:32</td>
+          <td>00:00</td>
+          <td>$168.67</td>
+        </tr>
+
+        <!-- Prior Item 2 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/17/2026 09:00 - 09:30, General</div>
+            <div class="item-subtext">Account setup with Xavier and HD Supply IT.</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>00:30</td>
+          <td>00:00</td>
+          <td>$55.00</td>
+        </tr>
+
+        <!-- Prior Item 3 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/17/2026 09:00 - 10:00, General</div>
+            <div class="item-subtext">Statement of Work overview with Daniel.</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>01:00</td>
+          <td>00:00</td>
+          <td>$110.00</td>
+        </tr>
+
+        <!-- Prior Item 4 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/17/2026 09:00 - 09:30, General</div>
+            <div class="item-subtext">Additional account support testing</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>00:30</td>
+          <td>00:00</td>
+          <td>$55.00</td>
+        </tr>
+
+        <!-- Prior Item 5 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/18/2026 09:00 - 09:25, General</div>
+            <div class="item-subtext">Meeting with Daniel</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>00:25</td>
+          <td>00:00</td>
+          <td>$45.83</td>
+        </tr>
+
+        <!-- Prior Item 6 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/18/2026 10:30 - 16:00, General</div>
+            <div class="item-subtext">Finalized account login
+Sent in account related authorizations
+Made initial report requests
+Research on SAP FLEX in DEV environment</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:30</td>
+          <td>05:00</td>
+          <td>00:00</td>
+          <td>$550.00</td>
+        </tr>
+
+        <!-- Prior Item 7 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/18/2026 20:30 - 00:30(19), General</div>
+            <div class="item-subtext">Connection of HubCore Agent and associated file accumulation.</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>04:00</td>
+          <td>00:00</td>
+          <td>$440.00</td>
+        </tr>
+
+        <!-- Prior Item 8 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/19/2026 07:30 - 16:00, General</div>
+            <div class="item-subtext">Continued swtup</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>08:30</td>
+          <td>00:00</td>
+          <td>$935.00</td>
+        </tr>
+
+        <!-- Prior Item 9 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/20/2026 08:30 - 11:30, General</div>
+            <div class="item-subtext">CPQ Understanding and Development</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>03:00</td>
+          <td>00:00</td>
+          <td>$330.00</td>
+        </tr>
+
+        <!-- Prior Item 10 -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/20/2026 12:15 - 14:20, General</div>
+            <div class="item-subtext">Aent pipeline work</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td>02:05</td>
+          <td>00:00</td>
+          <td>$229.17</td>
+        </tr>
+
+        <!-- Item 11: Autonomous 18h 43m Operation & App Creation -->
+        <tr style="background-color: #fdfefe;">
+          <td class="td-desc">
+            <div class="item-header">11/20/2026 20:30 - 15:13(21), General</div>
+            <div class="item-subtext">Autonomous x_OSQ Holon & App Creation Operation
+End-to-end 6-stage forecasting and governance pipeline engineering
+Retirement of Snowflake business logic (current-month proration, delta tracking, deduplication)
+QUIPU intelligence worker integration (70%+ over-forecast suppression, EMA confidence scoring)
+Emergency Brake exception governance & Blue Yonder / SAP connectors
+Interactive Single-Page Application (x_OSQ.html / Module.html) UI creation and portal integration
+HubCore agent packaging (HubCore.zip v1.0.11) and multi-runtime verification</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td><strong>18:43</strong></td>
+          <td>00:00</td>
+          <td><strong>$2,058.83</strong></td>
+        </tr>
+
+        <!-- Subtotal Row -->
+        <tr class="subtotal-row">
+          <td class="td-desc" style="text-align: right; padding-right: 20px;">Subtotal:</td>
+          <td></td>
+          <td>00:30</td>
+          <td>45:15</td>
+          <td>00:00</td>
+          <td>$4,977.50</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- Bottom summary matching PDF -->
+    <div class="footer-summary">
+      <div class="thank-you">Thank you for your business!</div>
+      <div class="total-block">
+        <div class="total-label">Total:</div>
+        <div class="total-val">$4,977.50</div>
+      </div>
+    </div>
+
+    <div class="page-number">1/1</div>
+  </div>
+
+</body>
+</html>
