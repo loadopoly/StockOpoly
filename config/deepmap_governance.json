@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.2.0",
+  "activeProfile": "adaptive",
+  "changeable": true,
+  "governanceModes": {
+    "strict": {
+      "description": "Zero-Trust Enterprise Baseline: halts on all credentials and cross-tenant mismatches, enforces strict OneDrive/SharePoint path exclusion for credential-adjacent artifacts, 60-minute sealed bundle max validity, human approval required for all mutations.",
+      "haltClassifications": [
+        "credential-bearing",
+        "cross-tenant-unsafe"
+      ],
+      "forbiddenPathMarkers": [
+        "OneDrive",
+        "SharePoint"
+      ],
+      "maxBundleValidityMinutes": 60,
+      "olapVaultRetentionDays": 30,
+      "allowSyntheticInProductionStages": false,
+      "markovTransitionThreshold": 0.95,
+      "quarantineBehavior": "halt-immediately",
+      "humanApprovalRequired": [
+        "Entra application creation",
+        "Permission grant / admin consent",
+        "Power Platform OAuth connection creation",
+        "Agent 365 / Work IQ enablement",
+        "MCP server registration",
+        "DeepWork manifest update",
+        "Sealed binding execution by an approved runtime",
+        "Credential quarantine to an administrator-controlled secret store"
+      ]
+    },
+    "adaptive": {
+      "description": "Markov-Guided Adaptive Governance: enables autonomous surrogate dissociation and resolvedAdminObjects bundle synthesis once Markov transition confidence meets threshold (P >= 0.85); maintains zero-leakage credential quarantine while permitting local development binding simulation.",
+      "haltClassifications": [
+        "credential-bearing",
+        "cross-tenant-unsafe"
+      ],
+      "forbiddenPathMarkers": [
+        "OneDrive",
+        "SharePoint"
+      ],
+      "maxBundleValidityMinutes": 120,
+      "olapVaultRetentionDays": 30,
+      "allowSyntheticInProductionStages": false,
+      "markovTransitionThreshold": 0.85,
+      "autoDissociateSurrogates": true,
+      "quarantineBehavior": "quarantine-and-isolate",
+      "humanApprovalRequired": [
+        "Entra application creation",
+        "Permission grant / admin consent",
+        "Power Platform OAuth connection creation",
+        "Agent 365 / Work IQ enablement",
+        "MCP server registration"
+      ]
+    },
+    "permissive": {
+      "description": "Developer Sandbox & Testing Governance: permits local synced workspace test paths, allows synthetic fixtures in offline simulation stages, logs warnings rather than hard aborts on non-critical quarantine events.",
+      "haltClassifications": [
+        "credential-bearing"
+      ],
+      "forbiddenPathMarkers": [],
+      "maxBundleValidityMinutes": 1440,
+      "olapVaultRetentionDays": 90,
+      "allowSyntheticInProductionStages": true,
+      "markovTransitionThreshold": 0.50,
+      "autoDissociateSurrogates": true,
+      "quarantineBehavior": "warn-and-continue",
+      "humanApprovalRequired": [
+        "Permission grant / admin consent"
+      ]
+    },
+    "custom": {
+      "description": "Custom administrator-defined policy overrides.",
+      "haltClassifications": [
+        "credential-bearing",
+        "cross-tenant-unsafe"
+      ],
+      "forbiddenPathMarkers": [
+        "OneDrive",
+        "SharePoint"
+      ],
+      "maxBundleValidityMinutes": 60,
+      "olapVaultRetentionDays": 30,
+      "allowSyntheticInProductionStages": false,
+      "markovTransitionThreshold": 0.90,
+      "quarantineBehavior": "quarantine-and-isolate",
+      "humanApprovalRequired": []
+    }
+  },
+  "runtimeOverrides": {},
+  "auditLog": [
+    {
+      "timestamp": "2026-11-20T18:25:00Z",
+      "action": "initialize_changeable_governance",
+      "previousMode": "strict",
+      "newMode": "adaptive",
+      "reason": "Enable active views of synthetic and raw values and markov-chaining surrogate dissociation for M365 Copilot VS Code integration."
+    }
+  ]
+}

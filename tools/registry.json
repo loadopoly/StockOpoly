@@ -1,0 +1,12 @@
+{
+    "updatedAtUtc":  "2026-11-20T18:38:15.8640885Z",
+    "forgedTools":  [
+                        {
+                            "name":  "handoff_inventory_summary",
+                            "description":  "Summarize files, extensions, and readiness status for the Analyst Lead Handoff Artifacts SharePoint connection (example pre-forged MoE tool).",
+                            "manifestPath":  "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\tools\\forged\\handoff_inventory_summary.json",
+                            "createdAtUtc":  "2026-11-19T04:15:00Z",
+                            "verified":  true
+                        }
+                    ]
+}

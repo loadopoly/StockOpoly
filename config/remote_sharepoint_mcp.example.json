@@ -1,0 +1,11 @@
+{
+  "_comment": "Optional: Copy this entry into .agents/plugins/deepwork-sharepoint/mcp_config.json or ~/.gemini/config/mcp_config.json once your tenant enables the Microsoft Agent 365 / Work IQ remote SharePoint MCP endpoint.",
+  "mcpServers": {
+    "sharepoint-remote-agent365": {
+      "url": "https://agent365.svc.cloud.microsoft/mcp/environments/<YOUR_ENV_ID>/servers/mcp_ODSPRemoteServer",
+      "headers": {
+        "Authorization": "Bearer ${SHAREPOINT_ACCESS_TOKEN}"
+      }
+    }
+  }
+}

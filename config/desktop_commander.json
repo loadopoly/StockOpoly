@@ -1,0 +1,22 @@
+{
+  "defaultShell": "powershell.exe",
+  "fileReadLineLimit": 1000,
+  "fileWriteLineLimit": 200,
+  "allowedDirectories": [
+    "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork",
+    "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Copilot",
+    "C:\\Users\\9004530\\HD Supply, Inc\\EPMO - VAS Initiatives - Documents"
+  ],
+  "blockedCommands": [
+    "format",
+    "diskpart",
+    "shutdown",
+    "restart-computer",
+    "stop-computer",
+    "remove-item -recurse -force c:\\",
+    "rm -rf /",
+    "del /s /q c:\\",
+    "reg delete",
+    "bcdedit"
+  ]
+}

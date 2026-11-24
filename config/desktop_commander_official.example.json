@@ -1,0 +1,21 @@
+{
+  "_comment": "Optional: Once Node.js (npx) or Docker is installed on this workstation, replace the local PowerShell desktop-commander entry in .agents/plugins/deepwork-sharepoint/mcp_config.json with either block below.",
+  "mcpServers": {
+    "desktop-commander-npx": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@wonderwhy-er/desktop-commander@latest"
+      ]
+    },
+    "desktop-commander-docker": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "mcp/desktop-commander:latest"
+      ]
+    }
+  }
+}

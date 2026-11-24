@@ -1,0 +1,172 @@
+{
+  "version": "1.1.0",
+  "architecture": "Sparse Mixture-of-Experts (MoE) Autonomous Tool-Forging Agent (SharePoint MCP + Desktop Commander MCP + M365 Copilot BizChat)",
+  "routerPolicy": {
+    "maxConcurrentExperts": 3,
+    "progressiveDisclosure": true,
+    "requireVerificationBeforeToolActivation": true,
+    "defaultSharePointConnection": "analyst-lead-handoff-artifacts"
+  },
+  "experts": [
+    {
+      "id": "bizchat-m365-copilot",
+      "role": "M365 Copilot BizChat & Work IQ Orchestrator",
+      "skill": "bizchat-m365-copilot",
+      "triggerSignals": [
+        "bizchat",
+        "m365 copilot",
+        "work iq",
+        "declarative agent",
+        "ai-plugin",
+        "teams",
+        "outlook",
+        "handoff brief",
+        "deepmap",
+        "hubcore",
+        "agent365",
+        "calendar"
+      ],
+      "ownedTools": [
+        "sp_list_connections",
+        "sp_upload_from_url",
+        "sp_check_operation_status",
+        "sp_write_artifact",
+        "teams_list_channels",
+        "teams_list_meeting_recordings",
+        "teams_post_handoff_card",
+        "calendar_list_events",
+        "calendar_get_planning_milestones",
+        "calendar_schedule_handoff_review",
+        "deepmap_get_control_plane_status",
+        "hubcore_inspect_registry",
+        "deepmap_acquire_tenant_and_infrastructure_ids"
+      ],
+      "writeAccess": true
+    },
+    {
+      "id": "sharepoint-connector",
+      "role": "SharePoint MCP Connector Expert",
+      "skill": "sharepoint-connector",
+      "triggerSignals": [
+        "sharepoint",
+        "documentLibraryId",
+        "parentFolderId",
+        "destinationFolderId",
+        "folderName",
+        "sourceUrl",
+        "operationToken",
+        "library",
+        "artifacts"
+      ],
+      "ownedTools": [
+        "sp_list_connections",
+        "sp_list_items",
+        "sp_create_folder",
+        "sp_upload_from_url",
+        "sp_check_operation_status",
+        "sp_read_artifact",
+        "sp_write_artifact"
+      ],
+      "writeAccess": true
+    },
+    {
+      "id": "desktop-commander",
+      "role": "Desktop Commander Workstation Expert",
+      "skill": "desktop-commander",
+      "triggerSignals": [
+        "desktop commander",
+        "local file",
+        "edit_block",
+        "process",
+        "terminal",
+        "search files",
+        "workstation",
+        "shell",
+        "script"
+      ],
+      "ownedTools": [
+        "get_config",
+        "set_config_value",
+        "list_directory",
+        "get_file_info",
+        "read_file",
+        "write_file",
+        "edit_block",
+        "start_search",
+        "start_process",
+        "list_processes"
+      ],
+      "writeAccess": true
+    },
+    {
+      "id": "data-archaeologist",
+      "role": "Data Profiling & Schema Expert",
+      "skill": "data-archaeologist",
+      "triggerSignals": [
+        "csv",
+        "xlsx",
+        "json",
+        "docx",
+        "pptx",
+        "pdf",
+        "dataset",
+        "schema",
+        "profile",
+        "analyze",
+        "extract"
+      ],
+      "ownedTools": [
+        "sp_read_artifact",
+        "moe_profile_data"
+      ],
+      "writeAccess": false
+    },
+    {
+      "id": "tool-forge",
+      "role": "Autonomous Toolsmith Expert",
+      "skill": "tool-forge",
+      "triggerSignals": [
+        "forge",
+        "create tool",
+        "integrate",
+        "automate",
+        "repeatable",
+        "pipeline",
+        "skill",
+        "mcp tool"
+      ],
+      "ownedTools": [
+        "moe_forge_tool",
+        "moe_list_forged_tools"
+      ],
+      "writeAccess": true
+    },
+    {
+      "id": "verifier-governor",
+      "role": "Verification & Governance Expert",
+      "skill": "verifier-governor",
+      "triggerSignals": [
+        "verify",
+        "test",
+        "audit",
+        "security",
+        "validate",
+        "approve"
+      ],
+      "ownedTools": [
+        "moe_list_forged_tools",
+        "sp_list_connections",
+        "get_config",
+        "deepmap_get_control_plane_status",
+        "deepmap_run_credential_gate",
+        "deepmap_build_audit_surrogates",
+        "deepmap_sanitize_and_classify_binding",
+        "deepmap_generate_synthetic_fixture",
+        "deepmap_simulate_provisioning",
+        "hubcore_inspect_registry",
+        "deepmap_acquire_tenant_and_infrastructure_ids"
+      ],
+      "writeAccess": false
+    }
+  ]
+}

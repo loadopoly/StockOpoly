@@ -1,0 +1,17 @@
+{
+  "name": "handoff_inventory_summary",
+  "description": "Summarize files, extensions, and readiness status for the Analyst Lead Handoff Artifacts SharePoint connection (example pre-forged MoE tool).",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "includeParent": {
+        "type": "boolean",
+        "description": "When true, include sibling Copilot documents next to Analyst Lead Handoff Artifacts."
+      }
+    }
+  },
+  "scriptPath": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Antigravity\\GitHub\\DeepWork\\tools\\forged\\handoff_inventory_summary.ps1",
+  "sourceDataHint": "SharePoint connection: Analyst Lead Handoff Artifacts (documentLibraryId=b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu, parentFolderId=013SXOB3AJ4IBZNIUMSNFYS7KKJ4QYJ724)",
+  "createdAtUtc": "2026-11-19T04:15:00Z",
+  "verified": true
+}

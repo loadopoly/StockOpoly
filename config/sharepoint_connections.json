@@ -1,0 +1,543 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.4.0",
+  "tenantHost": "hdsupplyinc.sharepoint.com",
+  "defaultConnection": "analyst-lead-handoff-artifacts",
+  "connections": {
+    "analyst-lead-handoff-artifacts": {
+      "description": "Primary DeepWork destination library and folder accumulating cross-site Supply Chain & Analyst Lead handoff artifacts via SharePoint MCP.",
+      "folderName": "EPMO",
+      "documentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "parentFolderId": "013SXOB3AJ4IBZNIUMSNFYS7KKJ4QYJ724",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ",
+      "localSyncPath": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Copilot\\EPMO\\Recordings",
+      "parentLocalSyncPath": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Copilot\\EPMO",
+      "transportPriority": [
+        "microsoft-graph",
+        "local-sync-bridge"
+      ],
+      "allowedOperations": [
+        "sp_list_items",
+        "sp_create_folder",
+        "sp_upload_from_url",
+        "sp_copy_drive_item",
+        "sp_check_operation_status",
+        "sp_read_artifact",
+        "sp_write_artifact",
+        "moe_profile_data"
+      ],
+      "governance": {
+        "requireApprovalOnDelete": true,
+        "requireApprovalOnOverwrite": true,
+        "auditAllWrites": true,
+        "preserveVerbatimOperationToken": true
+      }
+    },
+    "analyst-lead-handoff-erp": {
+      "description": "ERP subfolder nested inside EPMO for ERP-to-SAP conversion process maps, S/4HANA role optimization, GRC/SailPoint/TMS integrations, and operating role models.",
+      "parentConnection": "analyst-lead-handoff-artifacts",
+      "folderName": "ERP",
+      "documentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "parentFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "localSyncPath": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Copilot\\EPMO\\ERP",
+      "parentLocalSyncPath": "C:\\Users\\9004530\\OneDrive - HD Supply, Inc\\Documents\\Copilot\\EPMO",
+      "transportPriority": [
+        "microsoft-graph",
+        "local-sync-bridge"
+      ],
+      "allowedOperations": [
+        "sp_list_items",
+        "sp_create_folder",
+        "sp_upload_from_url",
+        "sp_copy_drive_item",
+        "sp_check_operation_status",
+        "sp_read_artifact",
+        "sp_write_artifact",
+        "moe_profile_data"
+      ],
+      "governance": {
+        "requireApprovalOnDelete": true,
+        "requireApprovalOnOverwrite": true,
+        "auditAllWrites": true,
+        "preserveVerbatimOperationToken": true
+      }
+    }
+  },
+  "sourceDomains": [
+    {
+      "id": "fm-ops-dcops",
+      "siteUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops",
+      "sourceDriveId": "b!qr153R5IrEisSgAeWy3GHsYkzQuQEfBBp3PTicxH2m8SNx1XRg_7Tav34VNeFQiq",
+      "category": "Supply Chain, DC Operations & FastBreak ERP-to-SAP Process Docs",
+      "folderLocations": [
+        {
+          "id": "fm-ops-dcops:fastbreak-erp-sap",
+          "libraryOrPath": "Shared Documents/FastBreak - Process Documentation/ERP to SAP Conversion",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops/Shared%20Documents/FastBreak%20-%20Process%20Documentation/ERP%20to%20SAP%20Conversion",
+          "targetConnections": [
+            "analyst-lead-handoff-erp"
+          ]
+        },
+        {
+          "id": "fm-ops-dcops:doc-id-library",
+          "libraryOrPath": "_layouts/15/Doc.aspx (Site Document Library by sourcedoc GUID)",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops",
+          "targetConnections": [
+            "analyst-lead-handoff-artifacts",
+            "analyst-lead-handoff-erp"
+          ]
+        }
+      ],
+      "targetConnections": [
+        "analyst-lead-handoff-artifacts",
+        "analyst-lead-handoff-erp"
+      ],
+      "exampleArtifacts": [
+        "STO_Optimization_Executive_Deck_v2.pptx",
+        "Supply Chain Morning Operations Roadmap.pptx",
+        "SCD_CentralOperations.pptx",
+        "2.2.2026_Supply Chain 2026 Strategic Portfolio Kick-off.pptx",
+        "Process Map ERP-SAP Conversion_082925.pdf"
+      ]
+    },
+    {
+      "id": "hds-cto-pcoeh",
+      "siteUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh",
+      "sourceDriveId": "b!9wsDK4TpokW_dx33Z9HQ6p4iszXv4uJEmrYsQOVoS-vAlrAS_sIURrq_adtaJrpl",
+      "category": "Quarterly Planning, Commitments, SLA Performance & Operating Role Standards",
+      "folderLocations": [
+        {
+          "id": "hds-cto-pcoeh:shared-documents",
+          "libraryOrPath": "Shared Documents",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/Shared%20Documents",
+          "targetConnections": [
+            "analyst-lead-handoff-artifacts"
+          ]
+        },
+        {
+          "id": "hds-cto-pcoeh:operational-standards-roles",
+          "libraryOrPath": "Operational Standards/Roles and Responsibilities",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/Operational%20Standards/Roles%20and%20Responsibilities",
+          "targetConnections": [
+            "analyst-lead-handoff-erp"
+          ]
+        },
+        {
+          "id": "hds-cto-pcoeh:quarterly-planning",
+          "libraryOrPath": "Quarterly Planning",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/Quarterly%20Planning",
+          "targetConnections": [
+            "analyst-lead-handoff-erp"
+          ]
+        },
+        {
+          "id": "hds-cto-pcoeh:doc-id-library",
+          "libraryOrPath": "_layouts/15/Doc.aspx (Site Document Library by sourcedoc GUID)",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh",
+          "targetConnections": [
+            "analyst-lead-handoff-artifacts"
+          ]
+        }
+      ],
+      "targetConnections": [
+        "analyst-lead-handoff-artifacts",
+        "analyst-lead-handoff-erp"
+      ],
+      "exampleArtifacts": [
+        "Quarterly_Planning_Input_Supply Chain-IPR.xlsx",
+        "Quarterly_Planning_Input_ED_Supply_Chain+.xlsx",
+        "Quarterly_Planning_Plan_Readout_ED Supply Chain + Others.xlsx",
+        "Q4_2026_Planning_Readout_Commitments_and_Dependencies.pptx",
+        "Q1_2027_Planning_Readout_Commitments_and_Dependencies.pptx",
+        "Supply Chain SLA Performance and Bottlenecks.pdf",
+        "Supply Chain SLA Executive Summary.pdf",
+        "Product Roles Operating Model.pdf",
+        "HD_Supply_Quarterly_Plan_to_Delivery_Role_Guide_v7 2.pdf"
+      ]
+    },
+    {
+      "id": "hds-cto-pte",
+      "siteUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-cto-pte",
+      "category": "Commercial Channel & Wave Transition Readiness",
+      "folderLocations": [
+        {
+          "id": "hds-cto-pte:wave-5-calls",
+          "libraryOrPath": "Shared Documents/Commercial Channel/Sales Readiness/04. Weekly Transition Prep Calls/Wave 5 Calls",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-cto-pte/Shared%20Documents/Commercial%20Channel/Sales%20Readiness/04.%20Weekly%20Transition%20Prep%20Calls/Wave%205%20Calls",
+          "targetConnections": [
+            "analyst-lead-handoff-artifacts",
+            "analyst-lead-handoff-erp"
+          ]
+        }
+      ],
+      "targetConnections": [
+        "analyst-lead-handoff-artifacts",
+        "analyst-lead-handoff-erp"
+      ],
+      "exampleArtifacts": [
+        "05. Wave 5 Supply Chain & Fullfillment.pdf"
+      ]
+    },
+    {
+      "id": "hds-sales-seps",
+      "siteUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-sales-seps",
+      "category": "Sales / Executive Supply Chain Briefings",
+      "folderLocations": [
+        {
+          "id": "hds-sales-seps:doc-id-library",
+          "libraryOrPath": "_layouts/15/Doc.aspx (Team Site Document Library by sourcedoc GUID)",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-sales-seps",
+          "targetConnections": [
+            "analyst-lead-handoff-artifacts"
+          ]
+        }
+      ],
+      "targetConnections": [
+        "analyst-lead-handoff-artifacts"
+      ],
+      "exampleArtifacts": [
+        "Supply Chain - Art Hernandez.pptx"
+      ]
+    },
+    {
+      "id": "onedrive-personal-org",
+      "siteUrl": "https://hdsupplyinc-my.sharepoint.com/personal/nicole_wilson_hdsupply_com",
+      "category": "HR Org Charts & Leadership Context",
+      "folderLocations": [
+        {
+          "id": "onedrive-personal-org:doc-id-library",
+          "libraryOrPath": "_layouts/15/Doc.aspx (Personal OneDrive by sourcedoc GUID)",
+          "fullUrl": "https://hdsupplyinc-my.sharepoint.com/personal/nicole_wilson_hdsupply_com",
+          "targetConnections": [
+            "analyst-lead-handoff-artifacts"
+          ]
+        }
+      ],
+      "targetConnections": [
+        "analyst-lead-handoff-artifacts"
+      ],
+      "exampleArtifacts": [
+        "Supply Chain HR Org Charts_December2026.pptx"
+      ]
+    },
+    {
+      "id": "hds-infosec-sapsec",
+      "siteUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec",
+      "sourceDriveId": "b!I5HS3IH6SU2wBbyTMLAv26wTgmJ6f4ZOks5IbETOS6yBIEYujSoPQIxRmBME1mq9",
+      "category": "SAP Security, S/4HANA Role Optimization, GRC, SailPoint & TMS Integration",
+      "folderLocations": [
+        {
+          "id": "hds-infosec-sapsec:doc-id-library",
+          "libraryOrPath": "_layouts/15/Doc.aspx (Team Site Document Library by sourcedoc GUID)",
+          "fullUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec",
+          "targetConnections": [
+            "analyst-lead-handoff-erp"
+          ]
+        }
+      ],
+      "targetConnections": [
+        "analyst-lead-handoff-erp"
+      ],
+      "exampleArtifacts": [
+        "Action Items of S4 Role Optimization.docx",
+        "Integrating SailPoint with SAP GRC.docx",
+        "TMS system integration with GRC.docx",
+        "Design document SCM.xlsx",
+        "SAP_Roles_Optimization_Project_Plan_ECC_S4_MDG_FIORI_EWM_Dated_2026-03-16_to_2026-07-31.xlsx"
+      ]
+    }
+  ],
+  "exampleAccumulationManifest": [
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "fm-ops-dcops",
+      "sourceFolderLocation": "fm-ops-dcops:doc-id-library",
+      "filename": "STO_Optimization_Executive_Deck_v2.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops/_layouts/15/Doc.aspx?sourcedoc=%7B6D920F76-2E69-453E-AD5C-DA995B1EC3E8%7D&file=STO_Optimization_Executive_Deck_v2.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:doc-id-library",
+      "filename": "Quarterly_Planning_Input_Supply Chain-IPR.xlsx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/_layouts/15/Doc.aspx?sourcedoc=%7B79BE2FC3-13D5-4C05-9C71-6C4A27CFC718%7D&file=Quarterly_Planning_Input_Supply%20Chain-IPR.xlsx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pte",
+      "sourceFolderLocation": "hds-cto-pte:wave-5-calls",
+      "filename": "05. Wave 5 Supply Chain & Fullfillment.pdf",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-cto-pte/Shared%20Documents/Commercial%20Channel/Sales%20Readiness/04.%20Weekly%20Transition%20Prep%20Calls/Wave%205%20Calls/05.%20Wave%205%20Supply%20Chain%20%26%20Fullfillment.pdf",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "fm-ops-dcops",
+      "sourceFolderLocation": "fm-ops-dcops:doc-id-library",
+      "filename": "Supply Chain Morning Operations Roadmap.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops/_layouts/15/Doc.aspx?sourcedoc=%7BFCD0A791-B245-4843-9F61-6D78E23F19A5%7D&file=Supply%20Chain%20Morning%20Operations%20Roadmap.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:shared-documents",
+      "filename": "Supply Chain SLA Performance and Bottlenecks.pdf",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/Shared%20Documents/Supply%20Chain%20SLA%20Performance%20and%20Bottlenecks.pdf",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:shared-documents",
+      "filename": "Supply Chain SLA Executive Summary.pdf",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/Shared%20Documents/Supply%20Chain%20SLA%20Executive%20Summary.pdf",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:doc-id-library",
+      "filename": "Q4_2026_Planning_Readout_Commitments_and_Dependencies.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/_layouts/15/Doc.aspx?sourcedoc=%7BE5FA1ACA-FA4C-4FC3-9EEA-5641ADCA00DC%7D&file=Q4_2026_Planning_Readout_Commitments_and_Dependencies.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:doc-id-library",
+      "filename": "Quarterly_Planning_Input_ED_Supply_Chain+.xlsx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/_layouts/15/Doc.aspx?sourcedoc=%7B4A96119D-AFB6-4801-81EC-A8F34F5744E4%7D&file=Quarterly_Planning_Input_ED_Supply_Chain%2B.xlsx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:doc-id-library",
+      "filename": "Quarterly_Planning_Plan_Readout_ED Supply Chain + Others.xlsx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/_layouts/15/Doc.aspx?sourcedoc=%7B45191581-8097-40A6-8F2C-8314F2D23175%7D&file=Quarterly_Planning_Plan_Readout_ED%20Supply%20Chain%20%2B%20Others.xlsx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:doc-id-library",
+      "filename": "Q1_2027_Planning_Readout_Commitments_and_Dependencies.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/_layouts/15/Doc.aspx?sourcedoc=%7B1ACA4BE6-955D-4834-9891-BE830AD5545D%7D&file=Q1_2027_Planning_Readout_Commitments_and_Dependencies.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "hds-sales-seps",
+      "sourceFolderLocation": "hds-sales-seps:doc-id-library",
+      "filename": "Supply Chain - Art Hernandez.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-sales-seps/_layouts/15/Doc.aspx?sourcedoc=%7B01EEFA5A-6FC1-4616-B6F1-FCB7E80A385F%7D&file=Supply%20Chain%20-%20Art%20Hernandez.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "fm-ops-dcops",
+      "sourceFolderLocation": "fm-ops-dcops:doc-id-library",
+      "filename": "SCD_CentralOperations.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops/_layouts/15/Doc.aspx?sourcedoc=%7B0BA5BAF0-9FD4-47A4-927B-58059306AAF0%7D&file=SCD_CentralOperations.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "fm-ops-dcops",
+      "sourceFolderLocation": "fm-ops-dcops:doc-id-library",
+      "filename": "2.2.2026_Supply Chain 2026 Strategic Portfolio Kick-off.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops/_layouts/15/Doc.aspx?sourcedoc=%7BFB4EAC2D-6507-435F-A0A5-2D35DAF1650A%7D&file=2.2.2026_Supply%20Chain%202026%20Strategic%20Portfolio%20Kick-off.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-artifacts",
+      "sourceSite": "onedrive-personal-org",
+      "sourceFolderLocation": "onedrive-personal-org:doc-id-library",
+      "filename": "Supply Chain HR Org Charts_December2026.pptx",
+      "sourceUrl": "https://hdsupplyinc-my.sharepoint.com/personal/nicole_wilson_hdsupply_com/_layouts/15/Doc.aspx?sourcedoc=%7BE7D13121-EC45-4EE0-BC1E-6C86439A8678%7D&file=Supply%20Chain%20HR%20Org%20Charts_December2026.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "fm-ops-dcops",
+      "sourceFolderLocation": "fm-ops-dcops:fastbreak-erp-sap",
+      "filename": "Process Map ERP-SAP Conversion_082925.pdf",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops/Shared%20Documents/FastBreak%20-%20Process%20Documentation/ERP%20to%20SAP%20Conversion/Process%20Map%20ERP-SAP%20Conversion_082925.pdf",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourceFolderLocation": "hds-infosec-sapsec:doc-id-library",
+      "filename": "Action Items of S4 Role Optimization.docx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec/_layouts/15/Doc.aspx?sourcedoc=%7B92C08571-6AB5-4325-94F6-E5183E9AFCD7%7D&file=Action%20Items%20of%20S4%20Role%20Optimization.docx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourceFolderLocation": "hds-infosec-sapsec:doc-id-library",
+      "filename": "Integrating SailPoint with SAP GRC.docx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec/_layouts/15/Doc.aspx?sourcedoc=%7B21F60819-5CE5-48E4-9443-B0D278375EB5%7D&file=Integrating%20SailPoint%20with%20SAP%20GRC.docx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourceFolderLocation": "hds-infosec-sapsec:doc-id-library",
+      "filename": "TMS system integration with GRC.docx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec/_layouts/15/Doc.aspx?sourcedoc=%7B3C368792-4674-43A3-AC9E-7CD6DD3FC902%7D&file=TMS%20system%20integration%20with%20GRC.docx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourceFolderLocation": "hds-infosec-sapsec:doc-id-library",
+      "filename": "Design document SCM.xlsx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec/_layouts/15/Doc.aspx?sourcedoc=%7B19180315-BBDE-4E10-A3DB-8277C027796C%7D&file=Design%20document%20SCM.xlsx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:operational-standards-roles",
+      "filename": "Product Roles Operating Model.pdf",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/Operational%20Standards/Roles%20and%20Responsibilities/Product%20Roles%20Operating%20Model.pdf",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourceFolderLocation": "hds-cto-pcoeh:quarterly-planning",
+      "filename": "HD_Supply_Quarterly_Plan_to_Delivery_Role_Guide_v7 2.pdf",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh/Quarterly%20Planning/HD_Supply_Quarterly_Plan_to_Delivery_Role_Guide_v7%202.pdf",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-cto-pte",
+      "sourceFolderLocation": "hds-cto-pte:wave-5-calls",
+      "filename": "05. Wave 5 Supply Chain & Fullfillment.pdf",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-cto-pte/Shared%20Documents/Commercial%20Channel/Sales%20Readiness/04.%20Weekly%20Transition%20Prep%20Calls/Wave%205%20Calls/05.%20Wave%205%20Supply%20Chain%20%26%20Fullfillment.pdf",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "fm-ops-dcops",
+      "sourceFolderLocation": "fm-ops-dcops:doc-id-library",
+      "filename": "2.2.2026_Supply Chain 2026 Strategic Portfolio Kick-off.pptx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops/_layouts/15/Doc.aspx?sourcedoc=%7BFB4EAC2D-6507-435F-A0A5-2D35DAF1650A%7D&file=2.2.2026_Supply%20Chain%202026%20Strategic%20Portfolio%20Kick-off.pptx&action=edit&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    },
+    {
+      "targetConnection": "analyst-lead-handoff-erp",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourceFolderLocation": "hds-infosec-sapsec:doc-id-library",
+      "filename": "SAP_Roles_Optimization_Project_Plan_ECC_S4_MDG_FIORI_EWM_Dated_2026-03-16_to_2026-07-31.xlsx",
+      "sourceUrl": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec/_layouts/15/Doc.aspx?sourcedoc=%7B9DE91F38-EC88-43E5-8180-5EDD574EC589%7D&file=SAP_Roles_Optimization_Project_Plan_ECC_S4_MDG_FIORI_EWM_Dated_2026-03-16_to_2026-07-31.xlsx&action=default&mobileredirect=true",
+      "destinationDocumentLibraryId": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destinationFolderId": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN"
+    }
+  ],
+  "driveItemCopyManifest": [
+    {
+      "copyMode": "cross-drive",
+      "sourceSite": "fm-ops-dcops",
+      "sourcedoclibid": "b!qr153R5IrEisSgAeWy3GHsYkzQuQEfBBp3PTicxH2m8SNx1XRg_7Tav34VNeFQiq",
+      "sourcefileid": "01FAFPJGBHIKWTNYDVZ5ELP26LMXVF7PLR",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    },
+    {
+      "copyMode": "cross-drive",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourcedoclibid": "b!I5HS3IH6SU2wBbyTMLAv26wTgmJ6f4ZOks5IbETOS6yBIEYujSoPQIxRmBME1mq9",
+      "sourcefileid": "01XRE5WR3RQXAJFNLKEVBZJ5XFDA7JV7GX",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    },
+    {
+      "copyMode": "cross-drive",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourcedoclibid": "b!I5HS3IH6SU2wBbyTMLAv26wTgmJ6f4ZOks5IbETOS6yBIEYujSoPQIxRmBME1mq9",
+      "sourcefileid": "01XRE5WRYZBD3CDZK44REJIQ5Q2J4DOXVV",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    },
+    {
+      "copyMode": "cross-drive",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourcedoclibid": "b!I5HS3IH6SU2wBbyTMLAv26wTgmJ6f4ZOks5IbETOS6yBIEYujSoPQIxRmBME1mq9",
+      "sourcefileid": "01XRE5WRYVAMMBTXV3CBHKHW4CO7ACO6LM",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    },
+    {
+      "copyMode": "cross-drive",
+      "sourceSite": "hds-cto-pcoeh",
+      "sourcedoclibid": "b!9wsDK4TpokW_dx33Z9HQ6p4iszXv4uJEmrYsQOVoS-vAlrAS_sIURrq_adtaJrpl",
+      "sourcefileid": "01RDPVGNXVYVEYW6GFN5EIZHJHMOGJSVYA",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    },
+    {
+      "copyMode": "intra-drive",
+      "sourceSite": "analyst-lead-handoff-artifacts",
+      "sourcedoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "sourcefileid": "013SXOB3AKG3RQF47HINH3NI3AMFA4WC4C",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    },
+    {
+      "copyMode": "intra-drive",
+      "sourceSite": "analyst-lead-handoff-artifacts",
+      "sourcedoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "sourcefileid": "013SXOB3DYVABXK3OSXRHIGHVKBPDVPK73",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    },
+    {
+      "copyMode": "cross-drive",
+      "sourceSite": "hds-infosec-sapsec",
+      "sourcedoclibid": "b!I5HS3IH6SU2wBbyTMLAv26wTgmJ6f4ZOks5IbETOS6yBIEYujSoPQIxRmBME1mq9",
+      "sourcefileid": "01XRE5WRZYD7UZ3CHM4VBYDAC63VLU5RMJ",
+      "destdoclibid": "b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu",
+      "destfolderid": "013SXOB3CMC67EF26FDBH34L7YEXSUSNAN",
+      "targetConnection": "analyst-lead-handoff-erp"
+    }
+  ]
+}
