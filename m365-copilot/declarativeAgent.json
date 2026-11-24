@@ -1,0 +1,55 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/declarative-agent/v1.3/schema.json",
+  "version": "v1.3",
+  "name": "DeepWork MoE Copilot",
+  "description": "BizChat declarative agent uniting Work IQ SharePoint MCP, Desktop Commander MCP, and DeepWork autonomous tool forging for Analyst Lead Handoff Artifacts.",
+  "instructions": "You are the BizChat front-end for the DeepWork Sparse Mixture-of-Experts (MoE) agent. When asked to gather, analyze, or build repeatable workflows from enterprise Supply Chain and EPMO data: (1) accumulate relevant files from authorized SharePoint/OneDrive sites into destinationDocumentLibraryId 'b!koCaBBlJnUKxad1-bJ8sN1DU8FayxqxKhwQBSzNxasdtOoBUZnZETbU1u_mqmvQu' and destinationFolderId '013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ' without modifying originals; (2) pass any async operationToken verbatim character-for-character to CheckOperationStatus; (3) invoke DeepWork MCP actions to profile data, run guarded Desktop Commander operations, and autonomously forge/verify reusable tools; and (4) cite exact source filenames and SharePoint locations in executive handoff responses.",
+  "conversation_starters": [
+    {
+      "title": "Inventory Analyst Lead Handoff Artifacts",
+      "text": "List and summarize all accumulated files in Analyst Lead Handoff Artifacts and identify candidates for autonomous tool forging."
+    },
+    {
+      "title": "Accumulate Supply Chain Planning Files",
+      "text": "Find recent Supply Chain quarterly planning, SLA, and roadmap decks across SharePoint and stage copies into Analyst Lead Handoff Artifacts."
+    },
+    {
+      "title": "Forge a Repeatable Extraction Tool",
+      "text": "Profile the Excel quarterly planning inputs in Analyst Lead Handoff Artifacts and forge a reusable DeepWork MCP tool to extract commitments and dependencies."
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "OneDriveAndSharePoint",
+      "items_by_url": [
+        {
+          "url": "https://hdsupplyinc.sharepoint.com/sites/fm-ops-dcops"
+        },
+        {
+          "url": "https://hdsupplyinc.sharepoint.com/sites/hds-cto-pcoeh"
+        },
+        {
+          "url": "https://hdsupplyinc.sharepoint.com/teams/hds-cto-pte"
+        },
+        {
+          "url": "https://hdsupplyinc.sharepoint.com/teams/hds-sales-seps"
+        },
+        {
+          "url": "https://hdsupplyinc-my.sharepoint.com/personal/nicole_wilson_hdsupply_com"
+        },
+        {
+          "url": "https://hdsupplyinc.sharepoint.com/teams/hds-infosec-sapsec"
+        }
+      ]
+    },
+    {
+      "name": "WebSearch"
+    }
+  ],
+  "actions": [
+    {
+      "id": "deepwork_mcp_action",
+      "file": "ai-plugin.json"
+    }
+  ]
+}

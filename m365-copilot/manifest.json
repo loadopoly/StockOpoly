@@ -1,0 +1,41 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "1.0.0",
+  "id": "8c4f1d2e-9b73-4f18-a610-3e92c54a7d01",
+  "developer": {
+    "name": "DeepWork Agentic Architecture",
+    "websiteUrl": "https://hdsupplyinc.sharepoint.com",
+    "privacyUrl": "https://hdsupplyinc.sharepoint.com",
+    "termsOfUseUrl": "https://hdsupplyinc.sharepoint.com"
+  },
+  "name": {
+    "short": "DeepWork MoE Copilot",
+    "full": "DeepWork SharePoint + Desktop Commander MoE Agent for M365 Copilot BizChat"
+  },
+  "description": {
+    "short": "Unified BizChat, SharePoint MCP, Desktop Commander, and Tool-Forge agent.",
+    "full": "Accumulates cross-site SharePoint & OneDrive artifacts into Analyst Lead Handoff Artifacts, triggers DeepWork MoE profiling and autonomous tool forging, and returns BizChat-ready executive handoffs."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#0F6CBD",
+  "copilotAgents": {
+    "declarativeAgents": [
+      {
+        "id": "deepwork_moe_agent",
+        "file": "declarativeAgent.json"
+      }
+    ]
+  },
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "hdsupplyinc.sharepoint.com",
+    "hdsupplyinc-my.sharepoint.com"
+  ]
+}

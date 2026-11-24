@@ -1,0 +1,124 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/copilot/plugin/v2.4/schema.json",
+  "schema_version": "v2.4",
+  "name_for_human": "DeepWork SharePoint & Desktop Commander MCP",
+  "description_for_human": "Connects M365 Copilot BizChat to DeepWork SharePoint MCP, Desktop Commander MCP, and Autonomous MoE Tool-Forging endpoints.",
+  "description_for_model": "Use this RemoteMCPServer plugin to inspect SharePoint connections, copy files from SharePoint/OneDrive URLs into Analyst Lead Handoff Artifacts, check verbatim async operationTokens, profile data, run guarded Desktop Commander local workstation tools, and autonomously forge/verify reusable tools.",
+  "namespace": "deepwork_moe",
+  "auth": {
+    "type": "OAuthPluginVault",
+    "reference_id": "<YOUR_ENTRA_OAUTH_REFERENCE_ID>"
+  },
+  "functions": [
+    {
+      "name": "sp_list_connections",
+      "description": "List registered DeepWork SharePoint connections and active transport mode."
+    },
+    {
+      "name": "sp_list_items",
+      "description": "List accumulated artifacts in a SharePoint library folder using documentLibraryId and parentFolderId."
+    },
+    {
+      "name": "sp_upload_from_url",
+      "description": "Copy a file from a SharePoint/OneDrive sourceUrl to destinationDocumentLibraryId and destinationFolderId, returning a verbatim operationToken."
+    },
+    {
+      "name": "sp_copy_drive_item",
+      "description": "Copy a DriveItem across or within SharePoint Document Libraries using sourcedoclibid, sourcefileid, destdoclibid, and destfolderid, returning a verbatim operationToken."
+    },
+    {
+      "name": "sp_check_operation_status",
+      "description": "Check async copy operation status using the exact verbatim operationToken."
+    },
+    {
+      "name": "sp_read_artifact",
+      "description": "Extract structured text/tables from XLSX, PPTX, DOCX, PDF, CSV, JSON, or Markdown artifacts."
+    },
+    {
+      "name": "sp_write_artifact",
+      "description": "Publish a structured handoff artifact back to SharePoint for BizChat grounding."
+    },
+    {
+      "name": "moe_profile_data",
+      "description": "Profile datasets and propose candidate autonomous tools to forge."
+    },
+    {
+      "name": "moe_forge_tool",
+      "description": "Synthesize, AST-validate, register, and hot-expose a new reusable MCP tool."
+    },
+    {
+      "name": "handoff_inventory_summary",
+      "description": "Summarize inventory and readiness of Analyst Lead Handoff Artifacts."
+    },
+    {
+      "name": "teams_list_channels",
+      "description": "List configured Teams sites/channels, active transport mode, and the DeepWork handoff destination."
+    },
+    {
+      "name": "teams_list_meeting_recordings",
+      "description": "Scan Copilot EPMO Recordings and synced SharePoint folders for meeting recordings, transcripts, and Wave/governance call artifacts."
+    },
+    {
+      "name": "teams_post_handoff_card",
+      "description": "Create and persist a structured Teams Adaptive Card handoff record, optionally publishing a Markdown summary to EPMO."
+    },
+    {
+      "name": "calendar_list_events",
+      "description": "List calendar events aggregated from staged handoff reviews, Playwright calendar snapshots, EPMO recordings, and planning milestones."
+    },
+    {
+      "name": "calendar_get_planning_milestones",
+      "description": "Return structured 2026/2027 quarterly and ERP planning milestones linked to EPMO and ERP SharePoint artifacts."
+    },
+    {
+      "name": "calendar_schedule_handoff_review",
+      "description": "Schedule and persist a DeepWork handoff review calendar session."
+    },
+    {
+      "name": "deepmap_get_control_plane_status",
+      "description": "Return the unified multi-plane control-plane status for Teams, Calendar, Work IQ, Agent 365 Environment, OAuth Vault Reference, and MCP Registrations."
+    },
+    {
+      "name": "deepmap_simulate_provisioning",
+      "description": "Execute Stage 12 system-dynamics provisioning simulation against DEEPWORK_COMPLETED_MAP.md and Stage 13 operation planning."
+    },
+    {
+      "name": "hubcore_inspect_registry",
+      "description": "Inspect HubCore registered holons, extracted declarative agent skills/starters, manifest version, and M365 Copilot plugin state."
+    },
+    {
+      "name": "deepmap_acquire_tenant_and_infrastructure_ids",
+      "description": "Acquire verified Entra tenant ID, HubCore/DeepWork application IDs, decoded SharePoint siteId/webId/listId from Graph driveIds, folder nodes, copy routes, and sourcedoc GUIDs."
+    }
+  ],
+  "runtimes": [
+    {
+      "type": "RemoteMCPServer",
+      "spec": {
+        "url": "https://<YOUR_DEV_TUNNEL_OR_AZURE_HOST>/mcp"
+      },
+      "run_for_functions": [
+        "sp_list_connections",
+        "sp_list_items",
+        "sp_upload_from_url",
+        "sp_copy_drive_item",
+        "sp_check_operation_status",
+        "sp_read_artifact",
+        "sp_write_artifact",
+        "moe_profile_data",
+        "moe_forge_tool",
+        "handoff_inventory_summary",
+        "teams_list_channels",
+        "teams_list_meeting_recordings",
+        "teams_post_handoff_card",
+        "calendar_list_events",
+        "calendar_get_planning_milestones",
+        "calendar_schedule_handoff_review",
+        "deepmap_get_control_plane_status",
+        "deepmap_simulate_provisioning",
+        "hubcore_inspect_registry",
+        "deepmap_acquire_tenant_and_infrastructure_ids"
+      ]
+    }
+  ]
+}
