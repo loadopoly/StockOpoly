@@ -1,56 +1,39 @@
 ---
 name: x-osq
-description: x_OSQ Holon - Order, Sales, Quote & Intelligent Forecast Governance Holon for Holon Hub. Ingests CPQ / Salesforce / SAP quote feeds, applies accepted-quote eligibility and 6-month horizon gating, retires Snowflake transformation logic (proration, deltas, deduplication), engages QUIPU as an intelligent participant worker for 70%+ over-forecast suppression, confidence scoring, SKU replacement handling without duplicate demand, and lead-time simulation, enforces the Emergency Brake exception gate, transforms demand into 26 weekly Blue Yonder replenishment buckets with front-loading recommendations, and orchestrates Blue Yonder and SAP reservation connectors.
+description: x_OSQ Holon - HolonHubLive Order, Sales, Quote & Intelligent Forecast Governance Holon for Holon Hub. Ingests CPQ / Salesforce / SAP quote feeds, pulls direct API time-phased QOH (restricting Snowflake to analytical storage), routes across physical-only DCs via Weighted Greedy Dijkstra without virtual warehouses, enforces 2-sigma/10d & 3-sigma/6d stockout probability guardrails, runs IFR auto-PO & cancellation-to-receiving-quarantine reconciliation, tracks Rust RFID IS/CS transit telemetry, engages QUIPU note classification & 70%+ suppression, bridges Stockopoly slotting & SAP signals, and synchronizes Blue Yonder & SAP reservations.
 ---
-# x_OSQ — Order, Sales, Quote & Intelligent Forecast Governance Holon
+# x_OSQ — Order, Sales, Quote & Intelligent Forecast Governance Holon (`HolonHubLive`)
 
 ## 1. Architectural Role in Holon Hub
-`x_osq` (v1.0.0, manifest [holon.json](holon.json)) is a sovereign domain Holon in the Holon Hub architecture. It implements the **Hybrid+ intelligent orchestration model**:
+`x_osq` (v2.4.0, manifest [holon.json](holon.json)) is a sovereign Node A domain Holon (`node-a-osq-home`) powered by **HolonHubLive (:8900)** (`holon/Start-HolonHubLive.ps1`) and federated MESH inside Holon Hub:
 
-> **Core Architectural Principle:** QUIPU is a participant intelligence Holon inside Holon Hub, not the control plane. HubCore owns routing, governance, events, connectors, and observability. Blue Yonder remains the dedicated replenishment and planning engine. Snowflake is retired as a business rules engine and retained solely as a persistence and analytics layer.
+> **Core Architectural Principle:** HubCore (`:8000`) is the Air-Lock, capability discovery, registration, idempotency, and policy/audit boundary. `x_OSQ` owns authoritative domain validation inside the write transaction (`osq_authoritative.sqlite` + durable outbox), isolated from ephemeral collaboration state (`osq_ephemeral.sqlite`). `BroadcastChannel('x_holonhub_live_v2')` handles same-device UI/persona hints only while offline device commands queue locally and replay with their original `idempotencyKey`. Direct API pulls query time-phased available QOH and CPQ/Blue Yonder directly (`Snowflake` remains an analytical repository export only), and **virtual multi-site warehouses are strictly prohibited** — multi-hub split demand routes across physical DCs via Weighted Greedy Dijkstra with tokenized parent quotes (`quoteTokenHash`).
 
 ```text
-CPQ / Salesforce / SAP
-          │
-          ▼
-   Stage 1: Intake Normalizer (Accepted-quote eligibility, 26-week horizon)
-          │
-          ▼
-   Stage 2: Forecast Cleanser (Current-month proration, deltas, deduplication - Retires Snowflake)
-          │
-          ▼
-   Stage 3: QUIPU Intelligence Worker
-     - Confidence scoring (EMA calibration)
-     - 70%+ over-forecast suppression
-     - SKU replacement handling (no duplicate demand)
-     - Import vs domestic lead-time simulation
-     - Front-loading optimization
-          │
-          ▼
-   Stage 4: Forecast Governance Gate (Emergency Brake, approval workflows, audit)
-          │
-          ▼
-   Stage 5: Blue Yonder Transformation Worker (26-week replenishment buckets, front-loading)
-          │
-          ▼
-   Stage 6: Integration Connectors (Blue Yonder export & SAP material reservation sync)
+User Clients (x_Hub / x_Floor) ──[HTTPS POST + idempotencyKey + expectedRevision]──▶ HolonHubLive HTTP+SSE (:8900)
+  └─ BroadcastChannel('x_holonhub_live_v2') (UI hints) & Offline Queue                    │
+                                                                                           ▼
+                                                                              HubCore (:8000 Air-Lock)
+                                  ┌───────────────────────────┬──────────┬─────────────────┴─────────────┬──────────────────────┐
+                                  ▼                           ▼          ▼                               ▼                      ▼
+                     x_OSQ Authoritative Service        QUIPU (:7100) /  GARD Unified Inventory      IFR Auto-PO &          Stockopoly (:8181)
+                     (Expected Version + Lease Fence)   WIP/Cycle Holons  Marketplace (:8600) &      Rust RFID Telemetry    & SAP Signal Bridge
+                     ├── Authoritative SQLite + Outbox  (Note Classifier, Weighted Dijkstra Router   (Cancel->Quarantine,   (403 on raw adjust;
+                     └── Separate Ephemeral SQLite       2σ/3σ Bands)     & Tokenized Sub-Orders)     IS/CS Nodal Map)       PR/PO/Pick knockoff)
 ```
 
 ---
 
-## 2. Constraints Handled by x_OSQ & QUIPU
+## 2. Constraints & TX03/TX77 Multi-Hub Solutions Handled by x_OSQ + Holon Hub
 
-| Operational Constraint | Legacy Flow (Snowflake) | x_OSQ + QUIPU Holon Flow |
+| Operational Constraint | Legacy Flow (Snowflake / Manual) | HolonHubLive + Holon Hub Flow |
 |---|---|---|
-| **70%+ Over-Forecasting** | Inflated numbers passed directly to BY, causing premature safety stock buildup. | QUIPU detects inflation ratio > 1.70, penalizes confidence, and suppresses excess forecast to historical pace ceiling. |
-| **SKU Replacement** | Manual spreadsheet mapping or duplicate demand published for both old and new SKUs. | QUIPU smoothly transitions demand to replacement SKU at effective cutoff week and zeros legacy SKU demand, preventing double-counting. |
-| **Emergency Brake** | Manual intervention after orders placed or inventory arrives at DC. | Automated Governance Gate trips on volume spikes or low confidence (<0.25), placing batch in `HELD` state for planner sign-off. |
-| **Front-Loading Risk** | Blanket front-loading creates immediate inventory holding costs and cash drain. | QUIPU evaluates inventory risk and confidence; authorizes front-loading only for stable domestic lines while blocking risky import traps. |
-| **Import vs Domestic Variability** | Single lead-time assumption across domestic and overseas procurement. | QUIPU simulates lead-time sensitivity, flagging 16+ week import lines consuming high percentages of the 26-week planning horizon. |
-| **Snowflake Transformation Logic** | Brittle SQL scripts handling proration, deltas, and business rules in the warehouse. | Fully migrated into sovereign, reproducible, testable Holon stages (`normalize`, `cleanse`, `transform`). |
-| **Blue Yonder Cadence** | Ad-hoc extracts without strict planning buckets. | Canonical weekly buckets (W01-W26) tailored specifically for Blue Yonder's 6-month replenishment cycle & First-Monday front-loading. |
-| **SAP Reservations** | Manual alignment between supply chain plan and ERP material reservations. | Automated synchronization payload generates SAP reservation items (Movement 261) for near-term accepted project demand. |
-| **DC Kitting & FlexLogic (`flex_logic_kitting`)** | 9-step manual DC kitting (`TX03`, `TX77`/`TX07`, `NJ22`, `GA02`); paper `CO09` past-due PO traps & daily `ZSTOCK` shortages triggering destructive edits to future kits. | Two-stage kitting check (`Var1=10d`/`Var2=6d`), tri-source availability (`ATP+CO09+ZSTOCK`), Slide Step 8 Golden Rule (`WAIT_FOR_SUPPLY_PRESERVE_KIT`), 9-step workflow (`kitting.workflow.execute`), `LinehaulMatchUp475`, and `DeepMap` 11-holon event routing (`RPAQueue`, `NotificationEvent`). |
+| **Static QOH & Snowflake Bus** | Static snapshot exported via Snowflake drops late receipts/reservations and stalls buyer reorder triggers. | **Direct API Time-Phased QOH:** Blue Yonder & HolonHubLive pull SAP date-phased `availableAtDate` directly; Snowflake serves analytical archiving only. |
+| **Virtual Warehouse Risk (TX03/TX77)** | Staging virtual TX03 bins in TX77 gets hijacked by MRO backorders, inflating on-hand vs AP accuracy. | **Unified Physical Inventory Marketplace:** Zero virtual warehouses; Weighted Greedy Dijkstra ("peeling the onion" over traffic/population density edges) routes from physical DCs (`GET /api/v1/osq/marketplace/inventory`) with consolidation vs split-dropship cost differential. |
+| **Single-Location Quote Constraint** | CPQ/SAP forces one quote -> one location, causing manual STOs and delayed milk runs. | **Tokenized Split Quotes (`quoteTokenHash`) & Modular BOM:** One parent quote hash binds split physical sub-orders (`quote.split_allocate`) and modular `MOD-1..N` bundles (`bom.flatten_modular`). |
+| **Expedite Surges & Reactive Shortages** | Buyers cut POs weekly (Tuesdays); late stockouts blindside CSRs & customers at pick wave. | **Probabilistic Stockout Bands (`2σ@10d` / `3σ@6d`) & IFR Auto-PO:** Flags `>0.27%` 5d risk at Day -10 for CSR+Buyer alignment, auto-cuts routine POs (`POST /api/v1/osq/ifr/auto-po`), and routes canceled orders to PO-reduction or Receiving Quarantine (`order.cancel_reconcile`). |
+| **Duplicate STOs & Floor Tracking** | Identical STOs picked on the same day, unconsumed TX77 picks, handwritten labels, missing transit times. | **Same-Day STO `409` Guard & Rust RFID Telemetry:** Blocks duplicate `(order, sto, rdd)` without Supervisor override; tracks `IS`/`CS` RFID tags and updates Dijkstra edge weights on receipt scan; QUIPU classifies handwritten notes; Stockopoly maps exact physical bins; SAP Signal Bridge knocks off picks while blocking raw inventory edits (`403`). |
+| **DC Kitting & FlexLogic (`flex_logic_kitting`)** | 9-step manual DC kitting (`TX03`, `TX77`, `NJ22`, `GA02`); paper `CO09` past-due PO traps & daily `ZSTOCK` edits. | Two-stage kitting check (`Var1=10d`/`Var2=6d`), `True Floor ATP`, Slide Step 8 Golden Rule (`WAIT_FOR_SUPPLY_PRESERVE_KIT`), 9-step workflow, printable Floor Kanban, and DeepMap event routing. |
 
 ---
 
@@ -60,11 +43,11 @@ CPQ / Salesforce / SAP
 |---|---|---|---|
 | 0 | [osq-forecast-unified-control-plane](osq-forecast-unified-control-plane/SKILL.md) | Control plane narrative and contract verification | orchestration |
 | 1 | [osq-intake-normalizer](osq-intake-normalizer/SKILL.md) | Normalizes CPQ/Salesforce/SAP; filters accepted quotes; enforces 26-week horizon | read-only |
-| 2 | [osq-forecast-cleanser](osq-forecast-cleanser/SKILL.md) | Proration, delta detection, duplicate prevention (retires Snowflake) | transformation |
-| 3 | [osq-quipu-intelligence](osq-quipu-intelligence/SKILL.md) | QUIPU participant: confidence scoring, 70%+ suppression, substitutions, lead times | intelligence |
-| 4 | [osq-governance-gate](osq-governance-gate/SKILL.md) | Emergency Brake exception evaluation and held-task workflows | governance-gate |
-| 5 | [osq-by-transformation-worker](osq-by-transformation-worker/SKILL.md) | 26-week Blue Yonder replenishment bucket transformation and front-loading realization | transformation |
-| 6 | [osq-by-sap-connector](osq-by-sap-connector/SKILL.md) | Blue Yonder publication payload and SAP reservation synchronization manifest | connector-sync |
+| 2 | [osq-forecast-cleanser](osq-forecast-cleanser/SKILL.md) | Direct API time-phased QOH, proration, deltas, dedup (Snowflake analytics-only) | transformation |
+| 3 | [osq-quipu-intelligence](osq-quipu-intelligence/SKILL.md) | QUIPU participant: confidence, 70%+ suppression, note classification, CTO propensity, lead times | intelligence |
+| 4 | [osq-governance-gate](osq-governance-gate/SKILL.md) | Emergency Brake, `2σ@10d` / `3σ@6d` stockout alerts, same-day duplicate STO guard | governance-gate |
+| 5 | [osq-by-transformation-worker](osq-by-transformation-worker/SKILL.md) | 26-week Blue Yonder buckets, modular BOM flatten, Weighted Dijkstra split allocation | transformation |
+| 6 | [osq-by-sap-connector](osq-by-sap-connector/SKILL.md) | Direct Blue Yonder API, SAP Signal Bridge, IFR auto-PO/quarantine, RFID telemetry, Stockopoly | connector-sync |
 
 ---
 
@@ -82,29 +65,12 @@ CPQ / Salesforce / SAP
 
 ---
 
-## 5. Holon Runner CLI Reference
-
-The Holon runner (`holon/x_osq.py`) provides single-stage and complete pipeline execution:
+## 5. Holon Runner CLI & HolonHubLive Reference
 
 ```bash
-# Run end-to-end forecast pipeline
+# Start HolonHubLive sovereign runtime (:8900)
+powershell -NoProfile -ExecutionPolicy Bypass -File holon/Start-HolonHubLive.ps1 -Background -Port 8900 -SelfTest
+
+# Run end-to-end headless forecast pipeline
 python holon/x_osq.py run -i holon/samples/sample_cpq_quotes.json -p holon/samples/sample_previous_publication.json --mode adaptive
-
-# Ingest and normalize raw quotes
-python holon/x_osq.py intake -i holon/samples/sample_cpq_quotes.json
-
-# Cleanse forecast and track deltas
-python holon/x_osq.py cleanse -i out/01_intake_normalized.json -p holon/samples/sample_previous_publication.json
-
-# Run QUIPU curation, 70%+ suppression, and SKU substitution
-python holon/x_osq.py quipu -i out/02_forecast_cleansed.json
-
-# Evaluate Emergency Brake
-python holon/x_osq.py gate -i out/03_quipu_curated.json --mode adaptive
-
-# Transform into Blue Yonder weekly buckets
-python holon/x_osq.py transform -i out/04_governance_decision.json
-
-# Generate Blue Yonder export & SAP reservations
-python holon/x_osq.py sync -i out/05_blue_yonder_transformed.json --plant PLANT-1010
 ```

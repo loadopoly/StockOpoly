@@ -244,8 +244,10 @@
   var API_BASE = _qp.get('api')
     || ((window.location && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) ? '' : 'http://127.0.0.1:8900');
   var TAB_ID = 'CRM-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-  var BC = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('x_osq_live_v2') : null;
+  var PENDING_QUEUE_KEY = 'xosq_device_pending_cmds_v2';
+  var BC = (typeof BroadcastChannel !== 'undefined') ? new BroadcastChannel('x_holonhub_live_v2') : null;
   var ES = null;
+  var LAST_OUTBOX_CURSOR = 0;
 
   var TABS = [
     { id: 'crm-funnel', label: '1. CRM 360 & Funnel' },
@@ -491,10 +493,61 @@
     if (e.target.id === 'drawer-backdrop') closeDrawer();
   });
 
+  function loadPendingQueue() {
+    try {
+      var arr = JSON.parse(localStorage.getItem(PENDING_QUEUE_KEY) || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function savePendingQueue(arr) {
+    try { localStorage.setItem(PENDING_QUEUE_KEY, JSON.stringify(arr || [])); } catch (e) {}
+  }
+
+  async function replayPendingQueue() {
+    var q = loadPendingQueue();
+    if (!q.length) return;
+    var rem = [];
+    var replayed = 0;
+    for (var i = 0; i < q.length; i++) {
+      var cmd = q[i];
+      try {
+        var r = await fetch(API_BASE + '/api/v1/osq/mutate', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': cmd.idempotencyKey,
+            'X-Session-Id': TAB_ID
+          },
+          body: JSON.stringify({
+            action: cmd.action,
+            actor: cmd.actor,
+            persona: cmd.persona,
+            idempotencyKey: cmd.idempotencyKey,
+            payload: cmd.payload || {}
+          })
+        });
+        var j = await r.json();
+        if (r.ok || r.status === 200 || r.status === 202) {
+          replayed++;
+          if (j.relational || j.temp) applyEnvelope(j);
+        } else {
+          rem.push(cmd);
+        }
+      } catch (e) {
+        rem = rem.concat(q.slice(i));
+        break;
+      }
+    }
+    savePendingQueue(rem);
+    updateTopBar();
+    if (replayed > 0) toast('Replayed ' + replayed + ' offline command(s) with original idempotencyKey(s).');
+  }
+
   function applyEnvelope(env) {
     if (!env) return;
     if (env.relational) STATE.R = env.relational;
     if (env.temp) STATE.T = env.temp;
+    if (env.outboxCursor !== undefined && env.outboxCursor !== null) LAST_OUTBOX_CURSOR = Number(env.outboxCursor);
     ensureSelectionsValid();
     updateTopBar();
     renderActiveTab();
@@ -520,11 +573,13 @@
 
   async function fetchState() {
     try {
-      var res = await fetch(API_BASE + '/api/v1/osq/state');
+      var q = LAST_OUTBOX_CURSOR > 0 ? ('?sinceCursor=' + LAST_OUTBOX_CURSOR) : '';
+      var res = await fetch(API_BASE + '/api/v1/osq/state' + q);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       var data = await res.json();
       STATE.connected = true;
       applyEnvelope(data);
+      if (loadPendingQueue().length) await replayPendingQueue();
     } catch (e) {
       STATE.connected = false;
       updateTopBar();
@@ -534,24 +589,56 @@
 
   async function sendRelational(action, payload, okMsg) {
     var p = currentPersona();
+    var idemKey = 'CRM-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+    var pObj = payload || {};
+    var targetKey = pObj.quoteId || pObj.id || pObj.opportunityId || pObj.budgetId || '';
+    var locks = (STATE.T && STATE.T.entityLocks) || [];
+    var activeLock = targetKey ? locks.find(function (l) { return l.entityKey === targetKey && l.sessionId === TAB_ID; }) : null;
+    var reqBody = {
+      action: action,
+      actor: p.actor,
+      persona: p.persona,
+      idempotencyKey: idemKey,
+      expectedRevision: Number((STATE.R && STATE.R.revision) || 1),
+      sessionId: TAB_ID,
+      payload: pObj
+    };
+    if (activeLock && activeLock.fencingToken !== undefined && activeLock.fencingToken !== null) {
+      reqBody.fencingToken = Number(activeLock.fencingToken);
+    }
     try {
       var res = await fetch(API_BASE + '/api/v1/osq/mutate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: action, actor: p.actor, persona: p.persona, payload: payload || {} })
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idemKey,
+          'X-Session-Id': TAB_ID
+        },
+        body: JSON.stringify(reqBody)
       });
       var data = await res.json();
-      if (!res.ok || data.ok === false) {
+      if ((!res.ok && res.status !== 202) || data.ok === false) {
         throw new Error(data.error || ('Mutation failed (' + res.status + ')'));
       }
       if (data.relational || data.temp) applyEnvelope(data);
       else if (data.state) applyEnvelope(data.state);
       else await fetchState();
-      if (BC) BC.postMessage({ type: 'osq-sync', from: TAB_ID, action: action, state: data.relational ? data : (data.state || null) });
+      // BroadcastChannel: same-device UI and persona hints ONLY (never raw business state)
+      if (BC) BC.postMessage({ type: 'ui-hint', from: TAB_ID, action: action, persona: p.persona, activeTab: STATE.activeTab, focusedEntity: STATE.selectedQuoteId });
       if (okMsg) toast(okMsg);
       return data;
     } catch (err) {
-      toast(err.message || String(err), true);
+      var msg = err.message || String(err);
+      if (err instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+        var q = loadPendingQueue();
+        q.push({ idempotencyKey: idemKey, action: action, actor: p.actor, persona: p.persona, payload: pObj, queuedAt: new Date().toISOString(), committed: false });
+        savePendingQueue(q);
+        STATE.connected = false;
+        updateTopBar();
+        toast('Offline: queued uncommitted command (' + idemKey + ') for replay on reconnect.', true);
+        return null;
+      }
+      toast(msg, true);
       return null;
     }
   }
@@ -580,12 +667,15 @@
     if (typeof EventSource === 'undefined') return;
     try {
       if (ES) ES.close();
-      ES = new EventSource(API_BASE + '/api/v1/osq/stream');
+      var q = LAST_OUTBOX_CURSOR > 0 ? ('?sinceCursor=' + LAST_OUTBOX_CURSOR) : '';
+      ES = new EventSource(API_BASE + '/api/v1/osq/stream' + q);
       ES.addEventListener('sync', function (ev) {
         try {
           var pkt = JSON.parse(ev.data);
           STATE.connected = true;
+          if (pkt && pkt.cursor !== undefined && pkt.cursor !== null) LAST_OUTBOX_CURSOR = Number(pkt.cursor);
           if (pkt && pkt.state) applyEnvelope(pkt.state);
+          if (loadPendingQueue().length) replayPendingQueue();
         } catch (e) {}
       });
       ES.onerror = function () {
@@ -597,9 +687,8 @@
 
   if (BC) {
     BC.onmessage = function (ev) {
-      if (ev.data && ev.data.from !== TAB_ID) {
-        if (ev.data.state) applyEnvelope(ev.data.state);
-        else fetchState();
+      if (ev.data && ev.data.from !== TAB_ID && ev.data.type === 'ui-hint') {
+        if (STATE.connected) fetchState();
       }
     };
   }
@@ -614,10 +703,13 @@
 
   function updateTopBar() {
     var cp = document.getElementById('conn-pill');
+    var pendCount = loadPendingQueue().length;
     cp.className = 'pill ' + (STATE.connected ? 'pill-ok' : 'pill-warn');
-    cp.textContent = STATE.connected ? ('LIVE ' + ((window.location && window.location.host) || '127.0.0.1:8900') + ' SSE') : 'Offline Fallback';
+    cp.textContent = STATE.connected
+      ? ('LIVE ' + ((window.location && window.location.host) || '127.0.0.1:8900') + ' SSE' + (pendCount ? (' (' + pendCount + ' queued)') : ''))
+      : ('Offline Queue (' + pendCount + ' uncommitted)');
 
-    document.getElementById('rev-pill').textContent = 'Rev ' + (STATE.R.revision || 0) + ' / Temp ' + ((STATE.T && STATE.T.revision) || 0);
+    document.getElementById('rev-pill').textContent = 'Rev ' + (STATE.R.revision || 0) + ' / Temp ' + ((STATE.T && STATE.T.revision) || 0) + ' / Outbox ' + LAST_OUTBOX_CURSOR;
     var sessions = (STATE.T && STATE.T.activeSessions) ? STATE.T.activeSessions.length : 0;
     document.getElementById('sess-pill').textContent = sessions + ' Live Session' + (sessions === 1 ? '' : 's');
 
@@ -1977,6 +2069,12 @@
       title: 'Wholesale / MRO & On-Demand Fast-Flex',
       badge: 'Immediate Flex Dispatch',
       when: 'Routes directly via Local/Flex DC without kitting box waits or RDD holds; switches forecast to weekly even spread.'
+    },
+    {
+      id: 'UNIFIED_MARKETPLACE_DIJKSTRA_DROPSHIP',
+      title: 'Unified Physical Marketplace & Weighted Dijkstra',
+      badge: 'TX03/TX77 North Star',
+      when: 'Prohibits virtual warehouses (TX03-in-TX77), queries direct SAP API time-phased QOH (Snowflake analytics-only), and runs Weighted Greedy Dijkstra + 2σ/3σ stockout guardrails.'
     }
   ];
 
@@ -1989,14 +2087,15 @@
       if (def.fulfillmentAndKitting.requireSaveReopenUnitNumber === undefined) def.fulfillmentAndKitting.requireSaveReopenUnitNumber = true;
       if (def.fulfillmentAndKitting.dailyZstockNegativeReview === undefined) def.fulfillmentAndKitting.dailyZstockNegativeReview = true;
       if (def.fulfillmentAndKitting.outboundPrintDateValidation === undefined) def.fulfillmentAndKitting.outboundPrintDateValidation = true;
+      if (def.fulfillmentAndKitting.unifiedMarketplaceDijkstra === undefined) def.fulfillmentAndKitting.unifiedMarketplaceDijkstra = true;
     }
     if (!STATE.R.heuristicsConfig) {
       STATE.R.heuristicsConfig = JSON.parse(JSON.stringify(def));
     }
     var hc = STATE.R.heuristicsConfig;
-    hc.slaAndTiming = Object.assign({}, def.slaAndTiming, hc.slaAndTiming || {});
-    hc.organizationAndMigration = Object.assign({}, def.organizationAndMigration, hc.organizationAndMigration || {});
-    hc.fulfillmentAndKitting = Object.assign({}, def.fulfillmentAndKitting, hc.fulfillmentAndKitting || {});
+    hc.slaAndTiming = Object.assign({ alertWindowDays: 10, csrEarlyNoticeDays: 5, expediteSurgeWeight: 0.35 }, def.slaAndTiming, hc.slaAndTiming || {});
+    hc.organizationAndMigration = Object.assign({}, def.organizationAndMigration, hc.organizationAndMigration || {}, { virtualWarehousesAllowed: false, snowflakeRole: 'analytical-export-only', directSapApiTimePhased: true });
+    hc.fulfillmentAndKitting = Object.assign({ unifiedMarketplaceDijkstra: true, modularBomFlattening: true, sameDayStoDupGuard: true, ifrAutoPoEnabled: true }, def.fulfillmentAndKitting, hc.fulfillmentAndKitting || {});
     hc.forecastAndScb = Object.assign({}, def.forecastAndScb, hc.forecastAndScb || {});
     if (!Array.isArray(hc.kittingDcNetwork) || !hc.kittingDcNetwork.length) hc.kittingDcNetwork = def.kittingDcNetwork;
     return hc;
@@ -2045,9 +2144,18 @@
       scb.forecastTimePhasingMode = 'FRONT_LOAD_FIRST_MONDAY'; scb.scbEoqServiceLevelPct = 98.0; scb.scbLeadTimeSurvivalQuantile = 'p95';
     } else if (presetId === 'WHOLESALE_MRO_FAST_FLEX') {
       sla.immediateCheckHorizonDays = 5; sla.scheduledRecheckLeadDays = 3; sla.standardKittingLeadDays = 2; sla.holdPeeledLinesToRdd = false;
-      org.defaultOrgProfile = 'WHOLESALE_COMMERCIAL';
+      org.defaultOrgProfile = 'WHOLESALE_COMMERCIAL'; org.virtualWarehousesAllowed = false; org.snowflakeRole = 'analytical-export-only';
       ful.defaultFulfillmentMode = 'WHOLESALE_MRO'; ful.peelOffRoutingMode = 'DIRECT_MRO_FLEX'; ful.expandKitToDcStockedSkus = false; ful.dcLaborCapacityMaxPct = 95;
       scb.forecastTimePhasingMode = 'WEEKLY_EVEN_SPREAD'; scb.scbEoqServiceLevelPct = 95.0; scb.scbLeadTimeSurvivalQuantile = 'p50';
+    } else if (presetId === 'UNIFIED_MARKETPLACE_DIJKSTRA_DROPSHIP') {
+      sla.immediateCheckHorizonDays = 10; sla.scheduledRecheckLeadDays = 6; sla.standardKittingLeadDays = 5; sla.linehaulTransitSlaDays = 2;
+      sla.creditHoldAutoShiftRdd = true; sla.holdPeeledLinesToRdd = true; sla.alertWindowDays = 10; sla.csrEarlyNoticeDays = 5; sla.expediteSurgeWeight = 0.40;
+      org.defaultOrgProfile = 'UNIFIED_PHYSICAL_MARKETPLACE'; org.salesAreaRouting = 'SALES_AREA_20_UNIFIED';
+      org.virtualWarehousesAllowed = false; org.snowflakeRole = 'analytical-export-only'; org.directSapApiTimePhased = true;
+      ful.defaultFulfillmentMode = 'UNIFIED_MARKETPLACE_DIRECT'; ful.peelOffRoutingMode = 'DIJKSTRA_DROPSHIP_OR_CONSOLIDATE';
+      ful.unifiedMarketplaceDijkstra = true; ful.expandKitToDcStockedSkus = true; ful.trueFloorAtpExclude916AndPastDuePo = true;
+      ful.dcLaborCapacityMaxPct = 85; ful.modularBomFlattening = true; ful.sameDayStoDupGuard = true; ful.ifrAutoPoEnabled = true;
+      scb.forecastTimePhasingMode = 'FRONT_LOAD_FIRST_MONDAY'; scb.scbEoqServiceLevelPct = 97.5; scb.scbLeadTimeSurvivalQuantile = 'p95';
     }
   }
 
@@ -2230,12 +2338,26 @@
     var legWk = [qMo * 0.25, qMo * 0.25, qMo * 0.25, qMo * 0.25];
     var actWk = (scb.forecastTimePhasingMode === 'FRONT_LOAD_FIRST_MONDAY') ? [qMo, 0, 0, 0] : legWk.slice();
     var bwrAfter = ((scb.forecastTimePhasingMode === 'FRONT_LOAD_FIRST_MONDAY' ? 1.08 : 1.48) - (ful.trueFloorAtpExclude916AndPastDuePo ? 0.06 : 0)).toFixed(2);
+    var alerts10d = 0;
+    lineDecisions.forEach(function (ld) {
+      var dr = Math.max(0, (ld.qty - ld.trueFloorAvail) / Math.max(1, ld.qty));
+      ld.sigma2At10dPct = Number(Math.min(99.5, dr * 68 + 8.4).toFixed(2));
+      ld.sigma3At6dPct = ld.trueFloorAvail >= ld.qty ? 0.12 : (ld.projectedQty >= ld.qty ? 0.24 : 2.1);
+      ld.tenDayAlertTriggered = ld.sigma2At10dPct >= 15 || ld.trueFloorAvail < ld.qty;
+      if (ld.tenDayAlertTriggered) alerts10d++;
+      ld.ctoRecommendation = ld.severity !== 'ok' ? 'CTO_ROVING_STOCKPILE' : 'CONSOLIDATED_HOLDING_COST_UPCHARGE';
+    });
 
     return {
       activePreset: hc.activePreset, quoteId: q.id, customer: q.customer,
       parentKitSku: parentKitSku, parentKitQty: parentKitQty, unitNumber: unitNum,
       orgType: orgType, salesArea: org.salesAreaRouting, fulfillmentMode: fulMode,
       localDc: localDc, kittingDc: kittingDc, kittingDcName: kitHub.name, kittingDcLaborUtilPct: kitHub.laborUtilPct, kittingDcFabShop: Boolean(kitHub.fabShop),
+      tx03Tx77Architecture: {
+        virtualWarehousesAllowed: false, snowflakeRole: 'analytical-export-only',
+        dijkstraBestPath: { path: [localDc, kittingDc], consolidationDifferentialUsd: -11.4 },
+        stockoutGuardrails: { alerts10dCount: alerts10d, csr5dNoticeCount: alerts10d }
+      },
       timingDecision: {
         orderToRddDays: orderLead, creditHoldDays: creditHold, adjustedRddShiftDays: rddShift, effectiveKittingLeadDays: effLead,
         immediateCheckHorizonDays: var1, scheduledRecheckLeadDays: var2, deliveryBlock: delivBlock,
@@ -2533,9 +2655,26 @@
               h('div', null, h('strong', { className: 'mono', text: d.trueFloorAvail + ' / Proj ' + d.projectedQty }), d.paperAtp !== d.trueFloorAvail ? h('div', { className: 'brand-sub', style: 'color:var(--accent);', text: '(CO09 Paper=' + d.paperAtp + ')' }) : null),
               h('div', { className: 'brand-sub', text: 'EOQ:' + d.eoqOptimalQty + ' | SS:' + d.gravesWillemsSafetyStock + ' | LT:' + d.leadDaysQuantile + 'd' }),
               badge(d.decisionLabel, cls),
-              h('div', null, h('div', { style: 'font-size:11.5px;', text: d.explanation }), h('div', { className: 'brand-sub', style: 'color:#7dd3fc;', text: 'Notify: ' + d.customerNotification }))
+              h('div', null, h('div', { style: 'font-size:11.5px;', text: d.explanation }), h('div', { className: 'brand-sub', style: 'color:#7dd3fc;', text: '2σ@10d:' + (d.sigma2At10dPct || 8.4) + '% | 3σ@6d:' + (d.sigma3At6dPct || 0.12) + '% | ' + (d.ctoRecommendation || 'CTO') + ' · Notify: ' + d.customerNotification }))
             ];
           }), [1]
+        )
+      ));
+
+      var arch = evalRes.tx03Tx77Architecture || {};
+      var ag = arch.stockoutGuardrails || {};
+      root.appendChild(h('div', { className: 'card', style: 'border-left:4px solid #10b981;' },
+        h('div', { className: 'card-hdr' },
+          h('div', null,
+            h('span', { className: 'card-title', text: 'HolonHubLive TX03/TX77 Split-Location, Credit-Hold RDD & Unified Physical Marketplace Actions' }),
+            h('div', { className: 'brand-sub', text: 'Virtual Warehouses Prohibited · Snowflake Analytical-Only · 10d Early Alerts=' + (ag.alerts10dCount || 0) + ' (5d CSR Notice)' })
+          ),
+          h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' },
+            h('button', { className: 'btn btn-primary', text: 'Tokenize Split Quote (SHA-256)', onclick: function () { sendRelational('quote.split_allocate', { quoteId: evalRes.quoteId }, 'Tokenized split-location quote shards'); } }),
+            h('button', { className: 'btn', text: 'Flatten Modular BOM', onclick: function () { sendRelational('bom.flatten_modular', { quoteId: evalRes.quoteId }, 'Flattened modular BOM groups'); } }),
+            h('button', { className: 'btn', text: 'Adjust Credit-Hold RDD (+3d)', onclick: function () { sendRelational('order.credit_hold_rdd_adjust', { quoteId: evalRes.quoteId, shiftDays: 3, creditHoldDays: 0 }, 'Shifted Credit-Hold RDD +3d'); } }),
+            h('button', { className: 'btn', text: 'Run IFR Auto-PO', onclick: function () { sendRelational('ifr.auto_po', { targetIfrPct: 98.5, dc: evalRes.kittingDc }, 'Generated IFR Auto-PO replenishment'); } })
+          )
         )
       ));
 

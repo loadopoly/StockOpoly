@@ -133,6 +133,12 @@ def main():
         data = json.load(f)
 
     result = transform_to_blue_yonder(data)
+    result.setdefault("tx03Tx77Architecture", {
+        "snowflakeRole": "analytical-export-only",
+        "directSapApiTimePhased": True,
+        "virtualWarehousesAllowed": False,
+        "snowflakeOperationalFeedbackBypassed": True,
+    })
 
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)

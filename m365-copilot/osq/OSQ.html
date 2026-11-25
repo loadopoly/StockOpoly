@@ -564,12 +564,51 @@
 
         <div class="grid-2">
           <div class="card">
-            <div class="card-title">Relationally Static Tier (Durable PK/FK Snapshot)</div>
+            <div class="card-title">Relationally Static Tier (Authoritative Owner SQLite + Outbox)</div>
             <div id="net-static-inspector" class="code-box"></div>
           </div>
           <div class="card">
-            <div class="card-title">Shared Temp Tier (Ephemeral Presence, Locks, Drafts &amp; What-If)</div>
+            <div class="card-title">Shared Temp Tier (Separate Ephemeral SQLite: Presence, Fencing Locks, Drafts)</div>
             <div id="net-temp-inspector" class="code-box"></div>
+          </div>
+        </div>
+
+        <div class="v2grid" style="margin-top:0.9rem">
+          <div class="v2panel">
+            <div class="view-head" style="margin-bottom:0.5rem">
+              <div>
+                <h3>4. HubCore Air-Lock (:8000), Registration Lease &amp; Local Offline Queue</h3>
+                <div class="sub">Active capability lease, reconnectable outbox cursor, restricted audit (no secrets), and uncommitted offline command queue</div>
+              </div>
+              <div class="osq-row">
+                <button type="button" class="btn btn-secondary" onclick="renewNodeARegistration()">🔄 Renew Lease</button>
+                <button type="button" class="btn btn-primary" onclick="replayPendingQueue(true)">▶ Replay Pending Queue</button>
+              </div>
+            </div>
+            <div id="net-airlock-status" class="code-box" style="max-height:130px;margin-bottom:0.5rem"></div>
+            <h4>Restricted Air-Lock Audit Trail (Zero Secrets)</h4>
+            <div class="table-container" style="max-height:175px;overflow-y:auto">
+              <table>
+                <thead><tr><th>Time</th><th>Identity</th><th>Decision</th><th>Reason</th><th>Correlation</th></tr></thead>
+                <tbody id="net-audit-rows"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="v2panel">
+            <div class="view-head" style="margin-bottom:0.5rem">
+              <div>
+                <h3>5. Marketplace Trust Gate, DuckDB Analytics &amp; Node B Federated MESH</h3>
+                <div class="sub">Immutable Parquet watermarks, verified artifact digest exchange, and non-self-promoting Node B MESH checks</div>
+              </div>
+            </div>
+            <div class="osq-row" style="flex-wrap:wrap;gap:0.45rem;margin-bottom:0.65rem">
+              <button type="button" class="btn btn-secondary" onclick="runAnalyticsWatermark()">📸 Export Parquet Watermark</button>
+              <button type="button" class="btn btn-secondary" onclick="runDuckDbQuery()">🦆 Query DuckDB Read-Only</button>
+              <button type="button" class="btn btn-secondary" onclick="runMeshHandshakeTest()">🤝 MESH HELLO + ADVERTISE</button>
+              <button type="button" class="btn btn-primary" onclick="simulateNodeBOfflineWrite()">🛡 Node B Offline Write (Never Self-Promote)</button>
+            </div>
+            <div id="net-mesh-inspector" class="code-box" style="max-height:220px">Click any sovereign control-plane verification action above to inspect live HubCore, Watermark, and Node B MESH responses.</div>
           </div>
         </div>
       </section>
@@ -1092,15 +1131,18 @@ SKU-FAUC-1200,Kitchen faucet,96,140,Active,5,,Single handle faucet</textarea>
   "manifestVersion": 2,
   "moduleId": "osq-forecast-governance",
   "name": "OSQ Forecast Governance",
-  "version": "2.1.0",
+  "version": "2.3.0",
   "entrypoint": "Module.html",
   "chainId": "order",
-  "capabilities": ["dashboard", "data.read", "data.export", "comms", "observer.read", "observer.feedback", "blob.write"],
+  "capabilities": ["dashboard", "data.read", "data.export", "comms", "observer.read", "observer.feedback", "blob.write", "mesh.federate", "hubcore.register"],
   "endpointRef": "osqEngine",
   "enabled": true,
   "dataContracts": [
     "osq.relational.static/v2",
     "osq.shared.temp/v2",
+    "osq.authoritative.sqlite/v2.3",
+    "osq.ephemeral.sqlite/v2.3",
+    "osq.parquet.snapshot/v2.3",
     "gard-shard-envelope/v2"
   ]
 }</div>
@@ -1114,6 +1156,9 @@ SKU-FAUC-1200,Kitchen faucet,96,140,Active,5,,Single handle faucet</textarea>
   "healthPath": "/health",
   "axis": "brain",
   "role": "order-sales-quote-and-forecast-governance",
+  "homeNodeId": "node-a-osq-home",
+  "meshProtocol": "holon-mesh/2.3",
+  "peerFailoverPolicy": "never-self-promote",
   "bind": "127.0.0.1",
   "realm": "fleet",
   "required": false,
@@ -1367,6 +1412,7 @@ const V2_REQUIREMENTS = [{"ID": "CPQ-1", "Stage": "Intake", "Category": "Opportu
 const ALL_TRACEABILITY = [...V2_REQUIREMENTS, ...V2_GLOSSARY];
 const OSQ_STORE_KEY = 'xosq_relational_v210';
 const OSQ_TEMP_KEY  = 'xosq_shared_temp_v210';
+const OSQ_PENDING_KEY = 'xosq_device_pending_cmds_v2';
 const SESSION_ID = 'SES-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,6);
 const _osqQp = new URLSearchParams(location.search || '');
 const API_BASE = _osqQp.get('api') || ((location.protocol === 'http:' || location.protocol === 'https:') ? '' : 'http://127.0.0.1:8900');
@@ -1391,9 +1437,10 @@ function defaultRelational() {
   return {
     heuristicsConfig: {
       activePreset: 'RENOPLUS_CONSOLIDATION_NORTH_STAR',
-      slaAndTiming: { immediateCheckHorizonDays: 10, scheduledRecheckLeadDays: 6, standardKittingLeadDays: 5, linehaulTransitSlaDays: 2, inTransitAgingAlertHours: 48, governanceDecisionSlaDays: 30, mulesoftReservationHorizonDays: 30, creditHoldAutoShiftRdd: true, holdPeeledLinesToRdd: true },
-      organizationAndMigration: { defaultOrgProfile: 'MULTIFAMILY_RENO', salesAreaRouting: 'SALES_AREA_20_UNIFIED', autoClearLegacyDefaultPlant: true, enforceShippingPointTaxCheck: true, hospitalityCoordinatedFutureMonthOnly: true, requirePlantStatusRL: true, excludeOpportunityConditionInBy: true },
-      fulfillmentAndKitting: { defaultFulfillmentMode: 'RP_KITTED_ZPIR', peelOffRoutingMode: 'CONSOLIDATE_LINEHAUL_FIRST', expandKitToDcStockedSkus: true, trueFloorAtpExclude916AndPastDuePo: true, excludeHazmatFromKit: true, excludeStopReplenishmentBA: true, excludeOversizedFragileDoors: true, applianceDedicatedPalletRule: true, autoStripFactoryDirectZtas: true, requireFabShopForZtnfBlinds: true, requireSpokeArrivalBeforeRoute: true, enforceSingleDestinationLinehaulPallet: true, dcLaborCapacityMaxPct: 85, proactiveSplitShipmentAlerts: true },
+      architectureMode: 'UNIFIED_PHYSICAL_MARKETPLACE_DIJKSTRA',
+      slaAndTiming: { immediateCheckHorizonDays: 10, scheduledRecheckLeadDays: 6, standardKittingLeadDays: 5, linehaulTransitSlaDays: 2, inTransitAgingAlertHours: 48, governanceDecisionSlaDays: 30, mulesoftReservationHorizonDays: 30, creditHoldAutoShiftRdd: true, holdPeeledLinesToRdd: true, alertWindowDays: 10, csrEarlyNoticeDays: 5, expediteSurgeWeight: 0.35, consolidationTouchLaborUsd: 18.5, holdingPenaltyPerDayUsd: 4.25 },
+      organizationAndMigration: { defaultOrgProfile: 'MULTIFAMILY_RENO', salesAreaRouting: 'SALES_AREA_20_UNIFIED', autoClearLegacyDefaultPlant: true, enforceShippingPointTaxCheck: true, hospitalityCoordinatedFutureMonthOnly: true, requirePlantStatusRL: true, excludeOpportunityConditionInBy: true, virtualWarehousesAllowed: false, snowflakeRole: 'analytical-export-only', directSapApiTimePhased: true, prohibitVirtualWarehouseMroHijack: true },
+      fulfillmentAndKitting: { defaultFulfillmentMode: 'RP_KITTED_ZPIR', peelOffRoutingMode: 'CONSOLIDATE_LINEHAUL_FIRST', expandKitToDcStockedSkus: true, trueFloorAtpExclude916AndPastDuePo: true, excludeHazmatFromKit: true, excludeStopReplenishmentBA: true, excludeOversizedFragileDoors: true, applianceDedicatedPalletRule: true, autoStripFactoryDirectZtas: true, requireFabShopForZtnfBlinds: true, requireSpokeArrivalBeforeRoute: true, enforceSingleDestinationLinehaulPallet: true, dcLaborCapacityMaxPct: 85, proactiveSplitShipmentAlerts: true, unifiedMarketplaceDijkstra: true, dijkstraTrafficWeightFactor: 1.0, ctoSeasonalityThreshold: 0.65, modularBomFlattening: true, sameDayStoDupGuard: true, ifrAutoPoEnabled: true, cancelPoReductionGate: true },
       forecastAndScb: { forecastTimePhasingMode: 'FRONT_LOAD_FIRST_MONDAY', frontLoadDurationDays: 7, preventCurrentMonthDoubleCount: true, scbEoqServiceLevelPct: 95.0, scbBullwhipDampingThreshold: 1.25, scbMultiEchelonSafetyStock: true, scbLeadTimeSurvivalQuantile: 'p90', scbQuipuEmaAlpha: 0.90 },
       kittingDcNetwork: [
         { kittingDc: 'GA02', name: 'Atlanta Kitting Hub', fabShop: true, laborUtilPct: 74, spokes: ['NC34', 'AL04', 'FL08'], linehaulCutTime: '18:00 EST', transitDays: 1 },
@@ -1485,7 +1532,7 @@ function defaultRelational() {
       { id: 'CON-HUBCORE-8000', name: 'HubCore Air-Lock', type: 'HubCore', url: 'http://127.0.0.1:8000', health: '/health', authRef: 'ENV:HUBCORE_OPERATOR_SECRET', lastHealth: 'Configured (Local)' },
       { id: 'CON-GARD-MKT-8600', name: 'Web3 GARD Marketplace', type: 'Marketplace', url: 'http://127.0.0.1:8600', health: '/health', authRef: 'ENV:MARKETPLACE_INTERNAL_SECRET', lastHealth: 'Configured (Local)' },
       { id: 'CON-QUIPU-7100', name: 'QUIPU Observer', type: 'QUIPU', url: 'http://127.0.0.1:7100', health: '/health', authRef: 'NONE', lastHealth: 'Configured (Local)' },
-      { id: 'CON-OSQ-LIVE-8900', name: 'x_OSQ Live Network Engine', type: 'OSQ', url: 'http://127.0.0.1:8900', health: '/health', authRef: 'NONE', lastHealth: 'Checking...' }
+      { id: 'CON-HOLONHUB-LIVE-8900', name: 'HolonHubLive Network Engine', type: 'OSQ', url: 'http://127.0.0.1:8900', health: '/health', authRef: 'NONE', lastHealth: 'Checking...' }
     ],
     changes: [
       { id: 'CHG-SEED-001', object: 'SKU-ELEC-1001 -> SKU-ELEC-2001', before: 'Legacy Relay W01-W04', after: 'Transition at W03 to v2 Kit', reason: 'Zero duplicate demand cutover', requestedBy: 'RP Ops Planner', status: 'Applied', version: '2.1.0', time: nowIso() }
@@ -1508,15 +1555,30 @@ function defaultTemp() {
   };
 }
 
-let R, T;
+let R, T, PENDING_CMDS = [];
 try { R = JSON.parse(localStorage.getItem(OSQ_STORE_KEY)) || defaultRelational(); if (!Array.isArray(R.items)) throw 1; } catch(e) { R = defaultRelational(); }
 try { T = JSON.parse(localStorage.getItem(OSQ_TEMP_KEY))  || defaultTemp();       if (!Array.isArray(T.activeSessions)) throw 1; } catch(e) { T = defaultTemp(); }
+try { PENDING_CMDS = JSON.parse(localStorage.getItem(OSQ_PENDING_KEY)) || [];     if (!Array.isArray(PENDING_CMDS)) PENDING_CMDS = []; } catch(e) { PENDING_CMDS = []; }
 
 let serverOnline = false;
 let currentTab = 'tab-overview';
 let selectedSku = 'SKU-HVAC-3001';
 let previewRows = null;
-const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('x_osq_live_v2') : null;
+let lastOutboxCursor = 0;
+let activeRegInfo = null;
+const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('x_holonhub_live_v2') : null;
+
+async function holonHubApi(path, method, bodyObj) {
+  const base = (location.protocol === 'http:' || location.protocol === 'https:') ? '' : 'http://127.0.0.1:8900';
+  const opts = { method: method || 'GET', headers: { 'Accept': 'application/json' } };
+  if (bodyObj !== undefined) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(bodyObj);
+  }
+  const resp = await fetch(base + path, opts);
+  const data = await resp.json().catch(() => ({}));
+  return { status: resp.status, ok: resp.ok, ...data };
+}
 
 const actorName = () => ($('actor-name').value || 'User').trim() || 'User';
 const actorPersona = () => $('actor-persona').value || 'RSR / Seller';
@@ -1525,6 +1587,7 @@ function persistLocal() {
   try {
     localStorage.setItem(OSQ_STORE_KEY, JSON.stringify(R));
     localStorage.setItem(OSQ_TEMP_KEY, JSON.stringify(T));
+    localStorage.setItem(OSQ_PENDING_KEY, JSON.stringify(PENDING_CMDS));
   } catch(e) {}
 }
 
@@ -1537,13 +1600,14 @@ function toast(msg) {
 function updateLiveBadge() {
   const badge = $('live-channel-badge'), label = $('live-channel-label');
   const peers = (T.activeSessions || []).length;
+  const pendNote = PENDING_CMDS.length ? (' · ' + PENDING_CMDS.length + ' Uncommitted') : '';
   $('badge-peers').textContent = peers + ' Live';
   if (serverOnline) {
     badge.className = 'status-badge ok';
-    label.textContent = 'Live Channel: ' + (location.host || '127.0.0.1:8900') + ' SSE + Mesh (' + peers + ' peers)';
+    label.textContent = 'Live Channel: ' + (location.host || '127.0.0.1:8900') + ' SSE (cur=' + lastOutboxCursor + ')' + pendNote;
   } else {
     badge.className = 'status-badge info';
-    label.textContent = 'Live Channel: Browser Mesh (' + peers + ' peers)';
+    label.textContent = 'Offline Queue: ' + PENDING_CMDS.length + ' Uncommitted · UI Hints Only';
   }
 }
 
@@ -1551,17 +1615,19 @@ function applyServerState(env, notifyMsg) {
   if (!env || !env.relational || !env.temp) return;
   R = env.relational;
   T = env.temp;
+  if (env.outboxCursor != null) lastOutboxCursor = Number(env.outboxCursor);
+  if (env.activeRegistration) activeRegInfo = env.activeRegistration;
   persistLocal();
   renderAll();
   if (notifyMsg) toast(notifyMsg);
 }
 
-async function callServer(path, method = 'GET', body = null) {
+async function callServer(path, method = 'GET', body = null, extraHeaders = {}) {
   const url = API_BASE + path;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 5000);
   try {
-    const opts = { method, mode: 'cors', credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } };
+    const opts = { method, mode: 'cors', credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json', ...extraHeaders } };
     if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     const res = await fetch(url, opts);
     const json = await res.json();
@@ -1572,45 +1638,121 @@ async function callServer(path, method = 'GET', body = null) {
   }
 }
 
-function broadcastMesh(kind) {
+// BroadcastChannel carries same-device UI and persona hints ONLY (never authoritative business state R)
+function broadcastUiHint(kind) {
   persistLocal();
   if (bc) {
-    try { bc.postMessage({ sender: SESSION_ID, kind, R, T }); } catch(e) {}
+    try {
+      bc.postMessage({
+        type: 'ui-hint',
+        sender: SESSION_ID,
+        kind,
+        persona: actorPersona(),
+        activeTab: currentTab,
+        focusedEntity: R.selectedQuoteId || 'ROF-DEMO-001',
+        cursor: lastOutboxCursor
+      });
+    } catch(e) {}
+  }
+}
+
+async function replayPendingQueue(manual) {
+  if (!PENDING_CMDS.length) {
+    if (manual) toast('Offline pending command queue is empty.');
+    return;
+  }
+  let replayed = 0;
+  const remaining = [];
+  for (let i = 0; i < PENDING_CMDS.length; i++) {
+    const cmd = PENDING_CMDS[i];
+    try {
+      const res = await callServer('/api/v1/osq/mutate', 'POST', {
+        action: cmd.action,
+        actor: cmd.actor,
+        persona: cmd.persona,
+        idempotencyKey: cmd.idempotencyKey,
+        payload: cmd.payload
+      }, { 'Idempotency-Key': cmd.idempotencyKey, 'X-Session-Id': SESSION_ID });
+      if (res.ok || res.status === 200 || res.status === 202) {
+        replayed++;
+        if (res.data && res.data.relational) applyServerState(res.data, '');
+      } else {
+        remaining.push(cmd);
+      }
+    } catch(e) {
+      remaining.push(...PENDING_CMDS.slice(i));
+      break;
+    }
+  }
+  PENDING_CMDS = remaining;
+  persistLocal();
+  updateLiveBadge();
+  if (replayed > 0) {
+    broadcastUiHint('relational.replayed');
+    toast('Replayed ' + replayed + ' queued offline command(s) using original idempotencyKey(s).');
   }
 }
 
 async function refreshFromServer(manual) {
   try {
-    const res = await callServer('/api/v1/osq/state', 'GET');
+    const q = lastOutboxCursor > 0 ? ('?sinceCursor=' + lastOutboxCursor) : '';
+    const res = await callServer('/api/v1/osq/state' + q, 'GET');
     if (res.ok) {
-      applyServerState(res.data, manual ? 'Synchronized relational + temp state with :8900.' : '');
+      applyServerState(res.data, manual ? 'Synchronized authoritative & ephemeral state with :8900 (cursor=' + (res.data.outboxCursor || 0) + ').' : '');
+      if (PENDING_CMDS.length) await replayPendingQueue(false);
     }
   } catch(e) {
     serverOnline = false;
     updateLiveBadge();
-    if (manual) toast('Server :8900 offline; synchronized via local BroadcastChannel mesh.');
+    if (manual) toast('Server :8900 offline; pending commands remain queued locally (uncommitted).');
   }
 }
 
 async function sendRelational(action, payload) {
+  const idemKey = uid('CMD');
+  const pObj = payload || {};
+  const targetKey = pObj.quoteId || pObj.id || pObj.opportunityId || pObj.budgetId || '';
+  const activeLock = targetKey ? (T.entityLocks || []).find(l => l.entityKey === targetKey && l.sessionId === SESSION_ID) : null;
+  const reqBody = {
+    action,
+    actor: actorName(),
+    persona: actorPersona(),
+    idempotencyKey: idemKey,
+    expectedRevision: Number(R.revision || 1),
+    sessionId: SESSION_ID,
+    payload: pObj
+  };
+  if (activeLock && activeLock.fencingToken != null) {
+    reqBody.fencingToken = Number(activeLock.fencingToken);
+  }
   try {
-    const res = await callServer('/api/v1/osq/mutate', 'POST', { action, actor: actorName(), persona: actorPersona(), payload });
-    if (!res.ok) {
-      toast('Blocked: ' + (res.data.error || 'Validation failed'));
-      return { ok: false, error: res.data.error };
+    const res = await callServer('/api/v1/osq/mutate', 'POST', reqBody, {
+      'Idempotency-Key': idemKey,
+      'X-Session-Id': SESSION_ID
+    });
+    if (!res.ok && res.status !== 202) {
+      toast('Air-Lock / Owner Validation Rejected (' + res.status + '): ' + (res.data.error || 'Validation failed'));
+      return { ok: false, status: res.status, error: res.data.error };
     }
     applyServerState(res.data, '');
-    broadcastMesh('relational.' + action);
-    return { ok: true, data: res.data };
+    broadcastUiHint('relational.' + action);
+    return { ok: true, status: res.status, data: res.data };
   } catch(e) {
     serverOnline = false;
-    const localRes = applyLocalRelationalFallback(action, payload);
-    if (!localRes.ok) return localRes;
-    R.revision = Number(R.revision || 1) + 1;
-    R.updatedAt = nowIso();
-    broadcastMesh('relational.' + action);
-    renderAll();
-    return { ok: true };
+    PENDING_CMDS.push({
+      idempotencyKey: idemKey,
+      action,
+      actor: actorName(),
+      persona: actorPersona(),
+      payload: pObj,
+      queuedAt: nowIso(),
+      committed: false
+    });
+    persistLocal();
+    updateLiveBadge();
+    renderLiveNetworkTab();
+    toast('Offline: Command queued locally (NOT committed state) with key ' + idemKey + '. Will replay on reconnect.');
+    return { ok: false, queuedOffline: true, idempotencyKey: idemKey, error: 'Queued locally while offline (uncommitted).' };
   }
 }
 
@@ -1623,7 +1765,7 @@ async function sendTemp(action, payload) {
     }
     if (res.ok) {
       applyServerState(res.data, '');
-      broadcastMesh('temp.' + action);
+      broadcastUiHint('temp.' + action);
       return { ok: true };
     }
     return { ok: false };
@@ -1632,7 +1774,7 @@ async function sendTemp(action, payload) {
     applyLocalTempFallback(action, payload);
     T.revision = Number(T.revision || 1) + 1;
     T.updatedAt = nowIso();
-    broadcastMesh('temp.' + action);
+    broadcastUiHint('temp.' + action);
     renderAll();
     return { ok: true };
   }
@@ -1914,11 +2056,39 @@ function renderLiveNetworkTab() {
   (T.liveChatFeed || []).slice().reverse().forEach(m => {
     const item = h('div', '', 'chat-item');
     const meta = h('div', '', 'chat-meta');
-    meta.append(h('strong', m.author + ' · ' + m.persona), h('span', 'Ref: ' + m.refId + ' · ' + String(m.time || '').slice(11,19)));
+    const chTag = (m.channelType === 'shipment_is' || String(m.refId || '').startsWith('IS-')) ? ' [IS-CHANNEL]' : ((m.channelType === 'shipment_cs' || String(m.refId || '').startsWith('CS-')) ? ' [CS-CHANNEL]' : '');
+    meta.append(h('strong', m.author + ' · ' + m.persona), h('span', 'Ref: ' + m.refId + chTag + ' · ' + String(m.time || '').slice(11,19)));
     const txt = h('div', m.text);
     item.append(meta, txt);
     feed.appendChild(item);
   });
+
+  const netSec = $('tab-network');
+  if (netSec) {
+    let mapPanel = $('net-nodal-map-panel');
+    if (!mapPanel) {
+      mapPanel = document.createElement('div');
+      mapPanel.id = 'net-nodal-map-panel';
+      mapPanel.className = 'v2panel';
+      mapPanel.style.borderLeft = '4px solid #0ea5e9';
+      mapPanel.innerHTML =
+        '<div class="view-head" style="margin-bottom:0.5rem">' +
+          '<div><h3>Plant-Centric Nodal Map, Rust Open-Source RFID Telemetry &amp; Printable Floor Kanban</h3>' +
+          '<div class="sub">Solid edges: CS-* Customer Shipments · Dashed edges: IS-* Internal STOs (protocol: rust-rfid-open-tracker/v1, EMA Dijkstra edge weights)</div></div>' +
+          '<div style="display:flex;gap:0.45rem;flex-wrap:wrap">' +
+            '<button type="button" class="btn btn-secondary" onclick="refreshNodalMapSvg()">Refresh Nodal Map</button>' +
+            '<button type="button" class="btn btn-primary" onclick="triggerRfidLifecycle(\'ACTIVATE\')">RFID Activate IS-1001</button>' +
+            '<button type="button" class="btn btn-primary" onclick="triggerRfidLifecycle(\'RECEIPT_SCAN\')">RFID Receipt Scan (+EMA)</button>' +
+            '<button type="button" class="btn btn-secondary" onclick="printFloorKanbanBoard()">Print Kanban Board</button>' +
+          '</div>' +
+        '</div>' +
+        '<svg id="net-nodal-svg" viewBox="0 0 900 500" style="width:100%;max-height:290px;background:#091426;border:1px solid #1e3a5f;border-radius:8px;margin-bottom:0.65rem;"></svg>' +
+        '<div id="net-rfid-status" class="sub" style="margin-bottom:0.5rem"></div>' +
+        '<div id="net-kanban-board" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0.5rem;"></div>';
+      netSec.appendChild(mapPanel);
+    }
+    refreshNodalMapSvg();
+  }
 
   const shRows = $('net-shards-rows'); shRows.replaceChildren();
   (R.marketplaceShards || []).forEach(sh => {
@@ -1935,10 +2105,83 @@ function renderLiveNetworkTab() {
   });
 
   $('net-static-inspector').textContent = JSON.stringify({
-    schema: R.schemaVersion, revision: R.revision,
+    schema: R.schemaVersion, revision: R.revision, outboxCursor: lastOutboxCursor,
     counts: { accounts: (R.accounts||[]).length, opportunities: (R.opportunities||[]).length, quotes: (R.quotes||[]).length, items: (R.items||[]).length, shards: (R.marketplaceShards||[]).length, events: (R.events||[]).length }
   }, null, 2);
   $('net-temp-inspector').textContent = JSON.stringify(T, null, 2);
+
+  if ($('net-airlock-status')) {
+    $('net-airlock-status').textContent = JSON.stringify({
+      activeRegistration: activeRegInfo || { holonId: 'x_osq', status: serverOnline ? 'ACTIVE' : 'OFFLINE', routable: serverOnline },
+      outboxCursor: lastOutboxCursor,
+      broadcastChannelScope: 'Same-device UI and persona hints only (never authoritative R)',
+      uncommittedOfflineQueueCount: PENDING_CMDS.length,
+      uncommittedOfflineQueue: PENDING_CMDS
+    }, null, 2);
+  }
+  refreshAirlockAuditTable();
+}
+
+async function refreshAirlockAuditTable() {
+  const tbody = $('net-audit-rows');
+  if (!tbody || !serverOnline) return;
+  try {
+    const res = await callServer('/api/v1/hubcore/audit', 'GET');
+    if (res.ok && Array.isArray(res.data.audit)) {
+      tbody.replaceChildren();
+      res.data.audit.slice(-20).reverse().forEach(a => {
+        tbody.appendChild(row([
+          String(a.time || '').slice(11, 19),
+          a.identity || '-',
+          a.decision || '-',
+          a.reason || '-',
+          a.correlation_id || '-'
+        ]));
+      });
+    }
+  } catch(e) {}
+}
+async function renewNodeARegistration() {
+  try {
+    const res = await callServer('/api/v1/hubcore/renew', 'POST', { holonId: 'x_osq', leaseTtlSeconds: 300, healthOk: true });
+    if ($('net-mesh-inspector')) $('net-mesh-inspector').textContent = JSON.stringify(res.data, null, 2);
+    if (res.data && res.data.registration) activeRegInfo = res.data.registration;
+    renderLiveNetworkTab();
+    toast('Renewed x_osq HubCore registration lease!');
+  } catch(e) { toast('Failed to renew lease: ' + e.message); }
+}
+async function runAnalyticsWatermark() {
+  try {
+    const res = await callServer('/api/v1/osq/analytics/snapshot', 'POST', { actor: actorName() });
+    if ($('net-mesh-inspector')) $('net-mesh-inspector').textContent = JSON.stringify(res.data, null, 2);
+    toast('Exported immutable Parquet watermark snapshot!');
+  } catch(e) { toast('Snapshot export error: ' + e.message); }
+}
+async function runDuckDbQuery() {
+  try {
+    const res = await callServer('/api/v1/osq/analytics/query?domain=summary', 'GET');
+    if ($('net-mesh-inspector')) $('net-mesh-inspector').textContent = JSON.stringify(res.data, null, 2);
+  } catch(e) { toast('DuckDB query error: ' + e.message); }
+}
+async function runMeshHandshakeTest() {
+  try {
+    const hello = await callServer('/api/v1/mesh/hello', 'POST', { nodeId: 'node-b-federated-peer', protocolVersion: 'holon-mesh/2.3', mtlsVerified: true });
+    const adv = await callServer('/api/v1/mesh/advertise', 'GET');
+    if ($('net-mesh-inspector')) $('net-mesh-inspector').textContent = JSON.stringify({ hello: hello.data, advertise: adv.data }, null, 2);
+  } catch(e) { toast('MESH handshake error: ' + e.message); }
+}
+async function simulateNodeBOfflineWrite() {
+  try {
+    const res = await callServer('/api/v1/mesh/peer-write', 'POST', {
+      ownerNode: 'node-a-osq-home',
+      homeNodeReachable: false,
+      action: 'crm.account.upsert',
+      actor: actorName(),
+      payload: { accountId: 'ACC-PEER-TEST', name: 'Node B Unreachable Guard Check' }
+    });
+    if ($('net-mesh-inspector')) $('net-mesh-inspector').textContent = JSON.stringify(res.data, null, 2);
+    toast('Node B queued write (PENDING_HOME_NODE) and refused to self-promote to owner!');
+  } catch(e) { toast('Node B simulation error: ' + e.message); }
 }
 
 function renderOpportunities() {
@@ -2256,7 +2499,8 @@ function renderHeuristicsTab() {
     { id: 'MULTI_HUB_CAMPUS_LINEHAUL', label: 'Multi-Hub Campus Linehaul (TX03/TX77 & GA02)' },
     { id: 'PEAK_DC_LABOR_GUARD', label: 'Peak DC Labor Guard (75% TX03/NJ22)' },
     { id: 'HOSPITALITY_COORDINATED_DELIVERY', label: 'Hospitality Coordinated (14d / p95)' },
-    { id: 'WHOLESALE_MRO_FAST_FLEX', label: 'Wholesale / MRO Fast-Flex' }
+    { id: 'WHOLESALE_MRO_FAST_FLEX', label: 'Wholesale / MRO Fast-Flex' },
+    { id: 'UNIFIED_MARKETPLACE_DIJKSTRA_DROPSHIP', label: 'Unified Physical Marketplace (Weighted Dijkstra)' }
   ];
   const bar = $('heur-presets-bar');
   if (bar) {
@@ -2298,11 +2542,16 @@ function renderHeuristicsTab() {
   if ($('h-eval-kpis')) {
     if (ev && ev.timingDecision) {
       const sc = ev.summaryCounts || {};
+      const arch = ev.tx03Tx77Architecture || {};
+      const sg = arch.stockoutGuardrails || {};
+      const cd = arch.consolidationDifferential || {};
+      const dp = arch.dijkstraBestPath || {};
       $('h-eval-kpis').textContent =
         'Preset: ' + ev.activePreset + ' | Quote: ' + ev.quoteId + ' (' + ev.localDc + ' -> Kit Hub ' + ev.kittingDc + ') | Parent: ' + (ev.parentKitSku || 'KIT-RENO-1BR') + ' x' + (ev.parentKitQty || 10) + ' | Unit: ' + (ev.unitNumber || 'UNIT-TBD') + '\n' +
         'Timing: ' + ev.timingDecision.checkTimingMode + ' | Commitment: ' + ev.timingDecision.inventoryCommitmentStatus + '\n' +
         'Forecast: ' + ev.forecastComparison.phasingMode + ' | Active Weekly: ' + (ev.forecastComparison.activeWeekly || []).join('/') + ' | Bullwhip: ' + ev.forecastComparison.bullwhipBefore + ' -> ' + ev.forecastComparison.bullwhipAfter + '\n' +
-        'SCB: SafetyStock=' + ev.scbSummary.totalMultiEchelonSafetyStock + 'u | Survival=' + ev.scbSummary.survivalQuantile + ' (' + ev.scbSummary.avgP90LeadDays + 'd avg) | WaitPreserve=' + (sc.waitPreserveCount || 0) + ' | DeepMap Events=' + ((ev.deepMapEvents || []).length);
+        'SCB: SafetyStock=' + ev.scbSummary.totalMultiEchelonSafetyStock + 'u | Survival=' + ev.scbSummary.survivalQuantile + ' (' + ev.scbSummary.avgP90LeadDays + 'd avg) | WaitPreserve=' + (sc.waitPreserveCount || 0) + ' | DeepMap Events=' + ((ev.deepMapEvents || []).length) + '\n' +
+        'TX03/TX77 Arch: VirtualWarehouses=' + String(arch.virtualWarehousesAllowed === true) + ' | Snowflake=' + (arch.snowflakeRole || 'analytical-export-only') + ' | Dijkstra=' + ((dp.path || []).join('->') || ev.localDc) + ' (w=' + (dp.weightedDijkstraCost ?? 0) + ') | ConsDiff=$' + (cd.netDifferentialUsd ?? 0) + ' [' + (cd.recommendedStrategy || 'CONSOLIDATED') + '] | 2σ@10d Max=' + (sg.maxSigma2At10dPct ?? 0) + '% | 10d Alerts=' + (sg.alerts10dCount ?? 0) + ' (5d CSR) | CTO=' + (sg.ctoCandidatesCount ?? 0);
     } else {
       $('h-eval-kpis').textContent = 'Click Save & Evaluate Heuristics to run live line-by-line evaluation against the relational store.';
     }
@@ -2403,6 +2652,36 @@ function renderHeuristicsTab() {
       'Live Routed Events (' + dmEvs.length + '): ' + (dmEvs.map(e => e.eventType + '->' + e.targetQueue + '[' + e.sku + ']').join(' | ') || 'All lines clean');
     const hdr = h('h3', 'DeepMap flex_logic_kitting Domain, 11 OSQ Holons & SupplyWorks Discovery Targets');
     dmPanel.replaceChildren(hdr, dmBox);
+
+    let txPanel = $('h-tx03-tx77-panel');
+    if (!txPanel) {
+      txPanel = document.createElement('div');
+      txPanel.id = 'h-tx03-tx77-panel';
+      txPanel.className = 'v2panel';
+      txPanel.style.borderLeft = '4px solid #10b981';
+      txPanel.innerHTML =
+        '<div class="view-head" style="margin-bottom:0.5rem">' +
+          '<div><h3>HolonHubLive TX03/TX77 Control Plane (Unified Physical Marketplace · Stockout Guardrails · Auto-PO · QUIPU/Stockopoly/SAP)</h3>' +
+          '<div class="sub">Direct SAP API Time-Phased QOH (Snowflake analytical-only) · Virtual Warehouses Prohibited · Weighted Greedy Dijkstra · Bounded SAP Signals (RAW_INVENTORY_ADJUST 403 Blocked)</div></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.65rem">' +
+          '<button type="button" class="btn btn-primary" onclick="runTx03Action(\'timephased\')">Query SAP Time-Phased QOH</button>' +
+          '<button type="button" class="btn btn-primary" onclick="runTx03Action(\'marketplace\')">Query Unified Physical Marketplace</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'blockvirtual\')">Verify Virtual Bin Block (400)</button>' +
+          '<button type="button" class="btn btn-primary" onclick="runTx03Action(\'splitquote\')">Tokenize Split Quote (SHA-256)</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'flattenbom\')">Flatten Modular BOM</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'schedsto\')">Schedule STO (409 Dup Guard)</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'creditrdd\')">Adjust Credit-Hold RDD (+3d)</button>' +
+          '<button type="button" class="btn btn-primary" onclick="runTx03Action(\'autopo\')">Run IFR Auto-PO</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'quarantine\')">Cancel Order -> Receiving Quarantine</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'quipunote\')">QUIPU Classify Note</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'stockopoly\')">Stockopoly + SAP Slot Lookup</button>' +
+          '<button type="button" class="btn btn-primary" onclick="runTx03Action(\'sapsignal\')">Dispatch SAP QUOTE_RESERVE</button>' +
+          '<button type="button" class="btn btn-secondary" onclick="runTx03Action(\'saprawblock\')">Verify RAW_INVENTORY_ADJUST (403)</button>' +
+        '</div>' +
+        '<pre id="h-tx03-output" class="code-box" style="max-height:190px;overflow:auto;">Click any HolonHubLive TX03/TX77 action above to verify live response.</pre>';
+      heurTab.appendChild(txPanel);
+    }
   }
   const qAct = (R.quotes || []).find(qt => qt.id === ($('v2-kit-qid') && $('v2-kit-qid').value));
   if (qAct && $('v2-kit-zstock-pill')) $('v2-kit-zstock-pill').textContent = 'ZSTOCK: ' + (qAct.zstockStatus || 'FUTURE_KIT_PROTECTED');
@@ -2574,11 +2853,79 @@ async function postLiveChat() {
   await sendTemp('chat.post', { author: actorName(), persona: actorPersona(), refId: $('chat-ref').value.trim() || 'ROF-DEMO-001', mentions, text: textVal });
   $('chat-input').value = '';
 }
+async function refreshNodalMapSvg() {
+  const svg = $('net-nodal-svg'), st = $('net-rfid-status'), kb = $('net-kanban-board');
+  if (!svg) return;
+  try {
+    const res = await holonHubApi('/api/v1/osq/logistics/nodal-map', 'GET');
+    if (!res.ok) return;
+    const nodesById = {};
+    (res.nodes || []).forEach(n => { nodesById[n.dc] = n; });
+    let html = '';
+    (res.edges || []).forEach(e => {
+      const a = nodesById[e.from], b = nodesById[e.to];
+      if (!a || !b) return;
+      html += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="#334155" stroke-width="1.5" />';
+    });
+    (res.shipments || []).forEach(s => {
+      const a = nodesById[s.fromDc], b = nodesById[s.toDc];
+      if (!a || !b) return;
+      const isDash = s.shipmentType === 'IS';
+      html += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (isDash ? '#38bdf8' : '#10b981') + '" stroke-width="3" ' + (isDash ? 'stroke-dasharray="6,4"' : '') + ' />';
+      const mx = Math.round((a.x + b.x) / 2), my = Math.round((a.y + b.y) / 2) - 6;
+      html += '<text x="' + mx + '" y="' + my + '" fill="' + (isDash ? '#7dd3fc' : '#6ee7b7') + '" font-size="10" style="cursor:pointer" onclick="focusShipmentChat(\'' + s.shipmentId + '\')">' + s.shipmentId + ' (' + s.status + ')</text>';
+    });
+    (res.nodes || []).forEach(n => {
+      html += '<circle cx="' + n.x + '" cy="' + n.y + '" r="' + (n.isKittingHub ? 10 : 6) + '" fill="' + (n.isKittingHub ? '#0d9488' : '#1e3a8a') + '" stroke="#e2e8f0" stroke-width="1.5" />';
+      html += '<text x="' + (n.x + 12) + '" y="' + (n.y + 4) + '" fill="#f8fafc" font-size="10.5" font-weight="bold">' + n.dc + '</text>';
+    });
+    svg.innerHTML = html;
+    if (st) st.textContent = 'Protocol: ' + res.protocol + ' | Virtual Warehouses Allowed: false | Shipments: ' + (res.shipments || []).map(s => s.shipmentId + '[' + s.status + ']').join(', ') + ' | EMA Weights: ' + JSON.stringify(res.rfidEdgeWeights || {});
+    if (kb && res.kanbanLanes) {
+      kb.innerHTML = Object.keys(res.kanbanLanes).map(k => {
+        const items = res.kanbanLanes[k] || [];
+        return '<div class="card" style="padding:0.5rem"><strong>' + k + ' (' + items.length + ')</strong><div class="sub">' + (items.slice(0, 3).map(x => x.shipmentId || x.poId || x.quoteId || x.quarantineId || x.sku).join(', ') || 'Empty') + '</div></div>';
+      }).join('');
+    }
+  } catch (e) {}
+}
+function focusShipmentChat(shipId) {
+  if ($('chat-ref')) $('chat-ref').value = shipId;
+  if ($('chat-input')) $('chat-input').focus();
+  toast('Focused shipment channel: ' + shipId);
+}
+async function triggerRfidLifecycle(eventType) {
+  const res = await holonHubApi('/api/v1/osq/rfid/event', 'POST', { shipmentId: 'IS-1001', eventType, fromDc: 'NC34', toDc: 'GA02', observedHours: 5.4, baselineHours: 4.5 });
+  toast('Rust RFID ' + eventType + ' HTTP ' + res.status);
+  await refreshNodalMapSvg();
+}
+function printFloorKanbanBoard() { window.print(); }
+async function runTx03Action(kind) {
+  const out = $('h-tx03-output');
+  const qid = ($('h-quote-sel') && $('h-quote-sel').value) || 'ROF-DEMO-001';
+  let res;
+  if (kind === 'timephased') res = await holonHubApi('/api/v1/osq/inventory/time-phased?dc=TX03', 'GET');
+  else if (kind === 'marketplace') res = await holonHubApi('/api/v1/osq/marketplace/inventory?targetDc=TX77&qty=10', 'GET');
+  else if (kind === 'blockvirtual') res = await holonHubApi('/api/v1/osq/marketplace/inventory?targetDc=TX77&includeVirtual=true', 'GET');
+  else if (kind === 'splitquote') res = await holonHubApi('/api/v1/osq/mutate', 'POST', { action: 'quote.split_allocate', actor: actorName(), persona: actorPersona(), payload: { quoteId: qid } });
+  else if (kind === 'flattenbom') res = await holonHubApi('/api/v1/osq/mutate', 'POST', { action: 'bom.flatten_modular', actor: actorName(), persona: actorPersona(), payload: { quoteId: qid } });
+  else if (kind === 'schedsto') res = await holonHubApi('/api/v1/osq/mutate', 'POST', { action: 'sto.schedule', actor: actorName(), persona: actorPersona(), payload: { orderId: qid, stoCode: 'STO-UI-KIT', fromDc: 'NC34', toDc: 'GA02', rdd: '2026-12-01', qty: 12 } });
+  else if (kind === 'creditrdd') res = await holonHubApi('/api/v1/osq/mutate', 'POST', { action: 'order.credit_hold_rdd_adjust', actor: actorName(), persona: actorPersona(), payload: { quoteId: qid, shiftDays: 3, creditHoldDays: 0 } });
+  else if (kind === 'autopo') res = await holonHubApi('/api/v1/osq/ifr/auto-po', 'POST', { targetIfrPct: 98.5, dc: 'GA02' });
+  else if (kind === 'quarantine') res = await holonHubApi('/api/v1/osq/ifr/cancel-reconcile', 'POST', { orderId: qid, sku: 'SKU-HVAC-3001', reducedQty: 5, inboundArrivedWithoutReduction: true });
+  else if (kind === 'quipunote') res = await holonHubApi('/api/v1/osq/quipu/classify-note', 'POST', { noteText: 'Damaged door on Dock 4 pallet', sourceType: 'door_note', dc: 'TX03', sku: 'SKU-DOOR-36' });
+  else if (kind === 'stockopoly') res = await holonHubApi('/api/v1/osq/stockopoly/slot-lookup', 'POST', { sku: 'SKU-HVAC-3001', dc: 'TX03', sapLocationCode: 'TX03-BIN-A12-L3' });
+  else if (kind === 'sapsignal') res = await holonHubApi('/api/v1/osq/sap/signal', 'POST', { signalType: 'QUOTE_RESERVE', targetId: qid, dc: 'TX03' });
+  else if (kind === 'saprawblock') res = await holonHubApi('/api/v1/osq/sap/signal', 'POST', { signalType: 'RAW_INVENTORY_ADJUST', targetId: qid, dc: 'TX03' });
+  if (out) out.textContent = JSON.stringify(res, null, 2);
+  toast('TX03/TX77 ' + kind + ' -> HTTP ' + (res && res.status));
+}
+
 async function tokenizeCurrentBatch() {
   const domain = $('shard-domain').value;
   const scope = domain === 'sales' ? 'shared' : 'hub';
   const payload = {
-    asset_id: 'osq-live-' + domain + '-' + Date.now().toString(36),
+    asset_id: 'holonhub-live-' + domain + '-' + Date.now().toString(36),
     token_id: 'tok-' + scope + '-osq-' + Date.now().toString(36),
     marketplace_scope: scope,
     domain,
@@ -2731,37 +3078,38 @@ $('v2-req-priority').addEventListener('change', renderRequirements);
 $('actor-name').addEventListener('change', sendHeartbeat);
 $('actor-persona').addEventListener('change', sendHeartbeat);
 
-// Multi-tab BroadcastChannel + SSE Live Stream Startup
+// BroadcastChannel: same-device UI & persona hints ONLY (never replace authoritative business state R)
 if (bc) {
   bc.onmessage = e => {
     if (e.data && e.data.sender !== SESSION_ID) {
-      if (e.data.R) R = e.data.R;
-      if (e.data.T) T = e.data.T;
-      persistLocal();
-      renderAll();
-      toast('Live Mesh sync from peer window (' + e.data.kind + ')');
+      if (e.data.type === 'ui-hint') {
+        if (String(e.data.kind || '').startsWith('relational.') && serverOnline) {
+          refreshFromServer(false);
+        } else {
+          updateLiveBadge();
+        }
+        toast('Local Tab UI Hint (' + (e.data.persona || 'Peer') + '): ' + (e.data.kind || 'activity'));
+      }
     }
   };
 }
-window.addEventListener('storage', e => {
-  if (e.key === OSQ_STORE_KEY || e.key === OSQ_TEMP_KEY) {
-    try { R = JSON.parse(localStorage.getItem(OSQ_STORE_KEY)) || R; T = JSON.parse(localStorage.getItem(OSQ_TEMP_KEY)) || T; renderAll(); } catch(err) {}
-  }
-});
 
 function connectSse() {
   if (!('EventSource' in window)) return;
   try {
-    const es = new EventSource(API_BASE + '/api/v1/osq/stream');
+    const q = lastOutboxCursor > 0 ? ('?sinceCursor=' + lastOutboxCursor) : '';
+    const es = new EventSource(API_BASE + '/api/v1/osq/stream' + q);
     es.addEventListener('sync', ev => {
       serverOnline = true;
       const packet = JSON.parse(ev.data);
+      if (packet && packet.cursor != null) lastOutboxCursor = Number(packet.cursor);
       if (packet && packet.state) {
         const prevRev = R.revision;
         applyServerState(packet.state, packet.type && packet.type !== 'connected' && !packet.type.startsWith('temp.session.') && packet.state.revision !== prevRev
           ? ('Live Server Update: ' + packet.type + ' (Rev ' + packet.state.revision + ')')
           : '');
       }
+      if (PENDING_CMDS.length) replayPendingQueue(false);
     });
     es.onerror = () => { serverOnline = false; updateLiveBadge(); };
   } catch(e) {}

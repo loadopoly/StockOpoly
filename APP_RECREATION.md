@@ -639,43 +639,78 @@ QUIPU therefore has no architectural need to become inseparable from HubCore.
 
 ---
 
-# 15.1. x_OSQ: Order, Sales, Quote & Intelligent Forecast Governance Holon
+# 15.1. x_OSQ: Order, Sales, Quote & Intelligent Forecast Governance Holon (`HolonHubLive` v2.4.0)
 
-`x_OSQ` establishes an intelligent orchestration layer inside Holon Hub connecting upstream commercial quoting (CPQ, Salesforce, SAP) with downstream supply chain planning (Blue Yonder) and execution (SAP material reservations).
+`x_OSQ` establishes an intelligent orchestration layer inside Holon Hub connecting upstream commercial quoting (`x_CRM`, CPQ, Salesforce, SAP) with `HolonHubLive` (`:8900`), `x_HubCore` Air-Lock (`:8000`), `Stockopoly` spatial metrology (`:8181`), downstream supply chain planning (Blue Yonder), and ERP execution (SAP material reservations and bounded UI signals).
 
 ```text
-CPQ / Salesforce / SAP / Future Sources
+x_CRM / CPQ / Salesforce / Future Sources
                    │
                    ▼
-       Stage 1: Intake Normalizer (Accepted-quote eligibility, 26-week horizon)
+       Stage 1: Intake Normalizer (Accepted-quote eligibility, SHA-256 split token hash)
                    │
                    ▼
-       Stage 2: Forecast Cleanser (Current-month proration, deltas, deduplication - Retires Snowflake)
+       Stage 2: Direct SAP API Time-Phased QOH & Forecast Cleanser
+         - Pulls availableAtDate [T+0..T+14] directly from SAP API (excludes 916 & past-due CO09 POs)
+         - Snowflake strictly limited to analytical-export-only archives (no operational QOH loop)
                    │
                    ▼
-       Stage 3: QUIPU Intelligence Worker
-         - Confidence scoring (EMA calibration)
-         - 70%+ over-forecast suppression
-         - SKU replacement handling (no duplicate demand)
-         - Import vs domestic lead-time simulation
-         - Front-loading optimization
+       Stage 3: QUIPU Intelligence & Probabilistic Guardrail Worker
+         - Confidence scoring (EMA calibration) + handwritten pallet/door note classifier (WIP & Cycle-Count risk)
+         - 70%+ over-forecast suppression + 2σ@10d / 3σ@6d expedite surge guardrails + 5-day CSR early alerts
+         - SKU replacement handling (no duplicate demand) + CTO scoring (roving stockpile / dropship SLA)
                    │
                    ▼
-       Stage 4: Forecast Governance Gate (Emergency Brake, approval workflows, audit)
+       Stage 4: Forecast & Physical Fulfillment Governance Gate
+         - Unified Physical Inventory Marketplace (virtual warehouses strictly prohibited -> HTTP 400)
+         - Weighted Greedy Dijkstra over traffic/population edges + consolidation differential & Emergency Brake
+         - Same-Day Duplicate STO Guard (HTTP 409) & in-app Credit-Hold RDD adjustment
                    │
                    ▼
-       Stage 5: Blue Yonder Transformation Worker (26-week replenishment buckets, front-loading)
+       Stage 5: Blue Yonder Transformation & IFR Auto-PO Engine
+         - 26-week replenishment buckets W01-W26 + Modular BOM flattening (MOD-1..N)
+         - Automated IFR replenishment POs + Cancel-to-PO-Reduction Receiving Quarantine (HOLD_ON_DOCK_FOR_VENDOR_RETURN)
                    │
                    ▼
-       Stage 6: Integration Connectors (Blue Yonder export & SAP material reservation sync)
+       Stage 6: Integration Connectors, Rust RFID Telemetry & Bounded SAP Signals
+         - Blue Yonder export & SAP Movement 261 + Stockopoly (:8181) bin coordinate / SAP GET verification
+         - Open-source Rust RFID IS-* / CS-* tracking (`rust-rfid-open-tracker/v1`) updating Dijkstra EMA weights
+         - Plant-centric Nodal SVG Map + IS/CS per-shipment chat channels + Printable Floor Kanban
+         - Bounded SAP signals (PR_ADJUST, PO_ADJUST, QUOTE_RESERVE, PICK_COMPLETE_KNOCKOFF, RDD_CREDIT_SHIFT);
+           RAW_INVENTORY_ADJUST strictly blocked (HTTP 403)
 ```
 
-### Architectural Principles:
-1. **QUIPU is a participant Holon, not the control plane**: HubCore retains ownership of routing, governance, events, connectors, and observability.
-2. **Buy Blue Yonder for planning and replenishment**: QUIPU does not replace vendor calendars, lead times, safety stocks, or purchase order generation.
-3. **Retire Snowflake business logic**: Current-month proration, delta calculations, deduplication, and quality scoring migrate out of SQL into `x_OSQ`.
-4. **Emergency Brake governance**: Automated exception detection prevents bad or unverified forecasts from reaching Blue Yonder.
-5. **Front-loading governance**: Front-loading occurs only after simulation and confidence validation.
+### Architectural Principles (`HolonHubLive` v2.4.0 & TX03/TX77 Solution Suite):
+1. **QUIPU is a participant Holon, not the control plane**: HubCore retains ownership of routing, governance, events, connectors, and observability; QUIPU classifies handwritten dock/pallet notes and evaluates statistical risk (`2σ@10d`, `3σ@6d`).
+2. **Retire Snowflake operational pipeline & enforce direct SAP API time-phased QOH**: Snowflake is strictly `analytical-export-only`; `availableAtDate` comes directly from SAP API (accounting for reservations, storage 916 exclusions, in-transit STOs, and excluding past-due CO09 POs).
+3. **Prohibit virtual warehouses (Unified Physical Inventory Marketplace)**: Virtual bins (`TX03-in-TX77` / `NJ22-in-PA50`) are blocked (`HTTP 400`) to prevent MRO backorder hijacking and fake AP/on-hand distortions; physical stock routes across DCs via Weighted Greedy Dijkstra with consolidation vs split-dropship differential and optional holding-cost upcharge.
+4. **Tokenized split quotes, Modular BOMs & STO guardrails**: Parent quotes hash into SHA-256 `quoteTokenHash` tracking split regional sub-orders (`SO-<id>.0..k`); BOM components flatten by co-occurrence (`MOD-*`); duplicate `(orderId, stoCode, rdd)` STOs on the same day return `HTTP 409` without `supervisorOverride`; credit-hold RDD shifts adjust directly in-app.
+5. **IFR Auto-PO, Cancel-to-Quarantine & Rust RFID feedback**: Routine replenishment POs generate automatically from IFR projections; cancellations flag `PO_REDUCTION_REQUIRED` and trigger `RECEIVING_QUARANTINE_RETURN` if inbound freight arrives unreduced; `rust-rfid-open-tracker/v1` events on `IS-*`/`CS-*` legs recalibrate Dijkstra edge weights via EMA (`alpha = 0.25`) while driving the live Nodal Map, `IS`/`CS` chat channels, and printable floor Kanban.
+6. **Spatial & Bounded ERP Bridges**: `Stockopoly` (`:8181`) bin geometry reconciles with SAP storage location GET metadata; only bounded SAP signals are permitted (`RAW_INVENTORY_ADJUST` blocked with `HTTP 403`).
+
+---
+
+# 15.2. Cross-System Interaction Topology (`HolonHubLive` <-> `x_HubCore` <-> `x_QUIPU` <-> `Stockopoly` <-> `ERP`)
+
+```text
+  [Browser UI: x_OSQ / x_CRM / x_Hub]
+     ├── Same-device UI hints only ──> BroadcastChannel('x_holonhub_live_v2')
+     └── Offline-queued HTTP/SSE ────> HolonHubLive (:8900, Start-HolonHubLive.ps1 / services.osq)
+                                          │
+          ┌───────────────────────────────┼───────────────────────────────┐
+          ▼                               ▼                               ▼
+   [x_HubCore (:8000)]             [x_QUIPU (:7100)]               [Stockopoly (:8181)]
+   • Air-Lock & Idempotency        • EMA Over-Forecast Cap         • Photogrammetry Bin Coords
+   • Lease Fencing (409)           • Handwritten Note Classifier   • /api/v1/spatial/stockopoly-slot
+   • GARD Trust Gate (:8600)       • 2σ/3σ Expedite & CTO Score      <-> SAP Storage Location GET
+   • Node B Federated MESH                 │                               │
+          │                               └───────────────┬───────────────┘
+          ▼                                               ▼
+   [SAP S/4HANA & Rust RFID]                       [Snowflake / DuckDB / Parquet]
+   • Direct API Time-Phased QOH                    • Watermarked Snapshots Only
+   • rust-rfid-open-tracker/v1 (IS/CS)             • Analytical Export / Read-Only Query
+   • Bounded SAP Signals (RAW -> 403)                (Zero Operational Feedback to BY)
+```
 
 ---
 

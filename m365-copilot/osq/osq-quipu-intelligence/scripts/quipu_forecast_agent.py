@@ -264,6 +264,55 @@ def run_quipu_intelligence(cleansed_data: dict, quipu_url: str = QUIPU_DEFAULT_U
     return envelope
 
 
+def classify_handwritten_note(note_text: str, source_type: str = "pallet_note", sku: str = "", dc: str = "TX03") -> dict:
+    """Classify handwritten pallet/door/cycle-count notes for WIP & Cycle-Count risk models."""
+    txt = str(note_text or "").strip()
+    low = txt.lower()
+    if any(k in low for k in ("damage", "dent", "door", "crushed", "broken")):
+        cls = "DAMAGED_DOOR_HOLD"
+        risk = 0.90
+    elif any(k in low for k in ("short", "count", "missing", "variance", "mismatch")):
+        cls = "CYCLE_COUNT_VARIANCE"
+        risk = 0.88
+    elif any(k in low for k in ("wip", "stage", "hold", "partial", "wait")):
+        cls = "WIP_STAGING_PARTIAL"
+        risk = 0.72
+    elif any(k in low for k in ("relabel", "barcode", "rfid", "scan")):
+        cls = "PALLET_RELABEL_NEEDED"
+        risk = 0.58
+    else:
+        cls = "STANDARD_PUTAWAY"
+        risk = 0.25
+    return {
+        "sourceType": source_type,
+        "sku": sku,
+        "dc": dc,
+        "noteText": txt,
+        "classification": cls,
+        "wipImpactFlag": cls != "STANDARD_PUTAWAY",
+        "cycleCountRiskScore": risk,
+    }
+
+
+def evaluate_probabilistic_stockout(floor_qoh: int, committed: int, s916: int, req_qty: int, expedite_surge_weight: float = 0.35) -> dict:
+    """Compute 2-sigma@10d and 3-sigma@6d stockout probabilities factoring expedite surges."""
+    net = max(0, int(floor_qoh) - int(committed) - int(s916))
+    qty = max(1, int(req_qty))
+    deficit_ratio = max(0.0, float(qty - net) / float(qty))
+    sigma2_at_10d_pct = round(min(99.5, deficit_ratio * 68.0 + float(expedite_surge_weight) * 24.0), 2)
+    sigma3_at_6d_pct = 0.12 if net >= qty else round(min(45.0, 0.35 + deficit_ratio * 18.0 * float(expedite_surge_weight)), 2)
+    alert_10d = (sigma2_at_10d_pct >= 15.0) or (net < qty)
+    return {
+        "trueFloorAvail": net,
+        "sigma2At10dPct": sigma2_at_10d_pct,
+        "sigma3At6dPct": sigma3_at_6d_pct,
+        "sigma3Pass": sigma3_at_6d_pct < 0.27,
+        "tenDayAlertTriggered": alert_10d,
+        "alertRecipients": ["Supervisor", "CSR", "Buyer"] if alert_10d else [],
+        "csrCustomerNotifyMinDays": 5,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Execute QUIPU forecast intelligence for x_OSQ")
     parser.add_argument("--input", "-i", required=True, help="Path to cleansed forecast JSON")

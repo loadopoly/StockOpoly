@@ -86,6 +86,27 @@ def sync_connectors(by_data: dict, plant_id: str = "PLANT-1010") -> dict:
     return envelope
 
 
+def build_time_phased_sap_api_qoh(sku: str, dc: str, floor_qoh: int, committed: int, s916: int, in_transit_sto: int, shipper_eta_days: int, past_due_co09: int = 0) -> dict:
+    """Direct SAP API time-phased QOH projection (bypassing Snowflake operational loop; Snowflake analytical-export-only)."""
+    net0 = max(0, int(floor_qoh) - int(committed) - int(s916))
+    return {
+        "sku": sku,
+        "dc": dc,
+        "physicalOnly": True,
+        "virtualWarehousesAllowed": False,
+        "dataSource": "SAP_DIRECT_API",
+        "snowflakeRole": "analytical-export-only",
+        "excludedPastDueCo09Po": int(past_due_co09),
+        "availableAtDate": {
+            "T+0": net0,
+            "T+3": net0 + (int(in_transit_sto) if int(shipper_eta_days) <= 3 else 0),
+            "T+6": net0 + (int(in_transit_sto) if int(shipper_eta_days) <= 6 else 0),
+            "T+10": net0 + (int(in_transit_sto) if int(shipper_eta_days) <= 10 else 0),
+            "T+14": net0 + int(in_transit_sto),
+        },
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Synchronize Blue Yonder and SAP integration connectors")
     parser.add_argument("--input", "-i", required=True, help="Path to input Blue Yonder transformed JSON")

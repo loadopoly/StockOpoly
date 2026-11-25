@@ -66,7 +66,7 @@ if (Test-Path (Join-Path $OsqRoot 'Module.html')) { $include.Add('Module.html') 
 if (Test-Path (Join-Path $OsqRoot 'x_OSQ.html')) { $include.Add('x_OSQ.html') }
 if (Test-Path (Join-Path $OsqRoot 'OSQ.html')) { $include.Add('OSQ.html') }
 if (Test-Path (Join-Path $OsqRoot 'x_CRM.html')) { $include.Add('x_CRM.html') }
-if (Test-Path (Join-Path $OsqRoot 'holon\Start-OsqLiveNetwork.ps1')) { $include.Add('holon/Start-OsqLiveNetwork.ps1') }
+if (Test-Path (Join-Path $OsqRoot 'holon\Start-HolonHubLive.ps1')) { $include.Add('holon/Start-HolonHubLive.ps1') }
 if (Test-Path (Join-Path $OsqRoot 'holon\Invoke-OsqPipeline.ps1')) { $include.Add('holon/Invoke-OsqPipeline.ps1') }
 foreach ($stage in $holon.stages) {
     $dir = Join-Path $OsqRoot $stage.skill
@@ -138,7 +138,7 @@ $titles = $starters | ForEach-Object { $_.title }
 $da.conversation_starters = @(@($da.conversation_starters | Where-Object { $titles -notcontains $_.title }) + $starters)
 
 $begin = '## Registered Holons'
-$osqBlock = "- x_osq v$($holon.holon.version) (skill: $skillLeaf) - capabilities osq.forecast-intake, osq.forecast-cleansing, osq.quipu-intelligence, osq.forecast-governance, osq.by-transformation, osq.integration-connectors across $($holon.stages.Count) stages: ingest CPQ/SFDC/SAP, cleanse proration/deltas/deduplication (retiring Snowflake rules), engage QUIPU for 70%+ over-forecast suppression, confidence scoring, SKU substitution without duplicate demand, and lead-time simulation, enforce Emergency Brake exception governance, transform into 26-week Blue Yonder replenishment buckets with front-loading recommendations, and synchronize Blue Yonder feeds and SAP material reservations."
+$osqBlock = "- x_osq v$($holon.holon.version) (skill: $skillLeaf) - HolonHubLive (:8900) capabilities osq.forecast-intake, osq.forecast-cleansing, osq.quipu-intelligence, osq.forecast-governance, osq.by-transformation, osq.integration-connectors across $($holon.stages.Count) stages: ingest CPQ/SFDC/SAP, direct API time-phased QOH (Snowflake analytics-only), QUIPU note classification & 70%+ suppression, Dijkstra physical inventory marketplace, IFR auto-PO & cancel-quarantine, RFID telemetry, Stockopoly & SAP signal bridges."
 
 $instr = [string]$da.instructions
 $idx = $instr.IndexOf("`n$begin")

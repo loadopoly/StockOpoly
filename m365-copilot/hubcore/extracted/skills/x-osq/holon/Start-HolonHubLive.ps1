@@ -1,13 +1,13 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Native Windows PowerShell 5.1 / .NET C# Live Network Server (HTTP + SSE) for x_OSQ (:8900).
+    Native Windows PowerShell 5.1 / .NET C# HolonHubLive Network Server (HTTP + SSE) for x_OSQ (:8900).
 
 .DESCRIPTION
     Serves x_OSQ.html and maintains a connected multi-user live channel over HTTP + Server-Sent Events (SSE)
     backed by two synchronized data tiers:
       1. Relationally Static Data: Data/hub/osq_relational_store.json (+ mirror)
-      2. Shared Temp Data: Data/hub/temp/osq_live_temp.json
+      2. Shared Temp Data: Data/hub/temp/holonhub_live_temp.json
 
 .PARAMETER Port
     TCP loopback port to listen on (default: 8900, matching hub_workspace.json osqEngine).
@@ -44,7 +44,8 @@ $ErrorActionPreference = 'Stop'
 
 $ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $OsqRoot   = Split-Path -Parent $ScriptDir
-$VsCodeMainDefault = 'C:\Users\9004530\OneDrive - HD Supply, Inc\Documents\VS Code\VS-Code-main'
+$DocsRoot  = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $OsqRoot))))
+$VsCodeMainDefault = Join-Path $DocsRoot 'VS Code\VS-Code-main'
 
 if (-not $HtmlPath) {
     $candidate1 = Join-Path $OsqRoot 'x_OSQ.html'
@@ -65,15 +66,15 @@ if (-not $MirrorRelationalPath) {
     $MirrorRelationalPath = Join-Path $OsqRoot 'out\osq_relational_store.json'
 }
 if (-not $TempPath) {
-    $candidate = Join-Path $VsCodeMainDefault 'Data\hub\temp\osq_live_temp.json'
-    if (Test-Path (Split-Path -Parent $candidate)) { $TempPath = $candidate } else { $TempPath = Join-Path $OsqRoot 'out\osq_live_temp.json' }
+    $candidate = Join-Path $VsCodeMainDefault 'Data\hub\temp\holonhub_live_temp.json'
+    if (Test-Path (Split-Path -Parent $candidate)) { $TempPath = $candidate } else { $TempPath = Join-Path $OsqRoot 'out\holonhub_live_temp.json' }
 }
 
 $LogDir  = Join-Path $OsqRoot 'out\logs'
-$PidFile = Join-Path $LogDir "osq_live_${Port}.pid"
+$PidFile = Join-Path $LogDir "holonhub_live_${Port}.pid"
 if (-not (Test-Path $LogDir)) { New-Item -ItemType Directory -Force -Path $LogDir | Out-Null }
 
-function Stop-OsqDaemon {
+function Stop-HolonHubLiveDaemon {
     param([int]$TargetPort, [string]$TargetPidFile)
     $stopped = $false
     if (Test-Path $TargetPidFile) {
@@ -82,7 +83,7 @@ function Stop-OsqDaemon {
             $proc = Get-Process -Id ([int]$pidText) -ErrorAction SilentlyContinue
             if ($proc) {
                 Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-                Write-Host "[STOP] Stopped x_OSQ Live Network server PID $($proc.Id)" -ForegroundColor Yellow
+                Write-Host "[STOP] Stopped HolonHubLive server PID $($proc.Id)" -ForegroundColor Yellow
                 $stopped = $true
             }
         }
@@ -99,12 +100,12 @@ function Stop-OsqDaemon {
         }
     }
     if (-not $stopped) {
-        Write-Host "[INFO] No x_OSQ Live Network server was running on port $TargetPort." -ForegroundColor Gray
+        Write-Host "[INFO] No HolonHubLive server was running on port $TargetPort." -ForegroundColor Gray
     }
 }
 
 if ($Stop) {
-    Stop-OsqDaemon -TargetPort $Port -TargetPidFile $PidFile
+    Stop-HolonHubLiveDaemon -TargetPort $Port -TargetPidFile $PidFile
     exit 0
 }
 
@@ -115,11 +116,11 @@ if ($Background) {
         try {
             $h = Invoke-RestMethod -Uri "http://${HostIp}:${Port}/health" -TimeoutSec 2
             if ($h.status -eq 'ok') {
-                Write-Host "[PASS] x_OSQ Live Network server already healthy on http://${HostIp}:${Port}" -ForegroundColor Green
+                Write-Host "[PASS] HolonHubLive server already healthy on http://${HostIp}:${Port}" -ForegroundColor Green
                 exit 0
             }
         } catch {}
-        Stop-OsqDaemon -TargetPort $Port -TargetPidFile $PidFile
+        Stop-HolonHubLiveDaemon -TargetPort $Port -TargetPidFile $PidFile
     }
 
     $scriptPath = $MyInvocation.MyCommand.Path
@@ -146,14 +147,14 @@ if ($Background) {
         } catch {}
     }
     if (-not $ready) {
-        throw "Timed out waiting for x_OSQ Live Network server on http://${HostIp}:${Port}/health"
+        throw "Timed out waiting for HolonHubLive server on http://${HostIp}:${Port}/health"
     }
-    Write-Host "[PASS] x_OSQ Live Network running in background PID $($proc.Id) on http://${HostIp}:${Port}" -ForegroundColor Green
+    Write-Host "[PASS] HolonHubLive running in background PID $($proc.Id) on http://${HostIp}:${Port}" -ForegroundColor Green
     if (-not $SelfTest) { exit 0 }
 }
 
 if ($SelfTest) {
-    Write-Host "`nRunning Multi-User Live Network Verification Self-Test against http://${HostIp}:${Port}..." -ForegroundColor Cyan
+    Write-Host "`nRunning HolonHubLive Multi-User Network Verification Self-Test against http://${HostIp}:${Port}..." -ForegroundColor Cyan
     $base = "http://${HostIp}:${Port}"
 
     $h = Invoke-RestMethod -Uri "$base/health" -Method Get
@@ -231,7 +232,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-namespace OsqLiveNetwork
+namespace HolonHubLive
 {
     public class SseClient
     {
@@ -258,8 +259,25 @@ namespace OsqLiveNetwork
         private Dictionary<string, object> _temp;
         private volatile bool _running = true;
 
+        private int _fencingCounter = 0;
+        private readonly Dictionary<string, int> _entityMaxFencing = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Dictionary<string, object>> _idempotencyIndex = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Dictionary<string, object>> _tasks = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<string> _taskOrder = new List<string>();
+        private readonly List<Dictionary<string, object>> _outbox = new List<Dictionary<string, object>>();
+        private readonly List<Dictionary<string, object>> _restrictedAudit = new List<Dictionary<string, object>>();
+        private readonly HashSet<string> _marketplaceReplays = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Dictionary<string, object>> _connectorOutcomes = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<Dictionary<string, object>> _immutableSnapshots = new List<Dictionary<string, object>>();
+        private readonly Dictionary<string, Dictionary<string, object>> _registrations = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+        private Dictionary<string, object> _meshState = new Dictionary<string, object>();
+
         private const int SessionTtlSeconds = 45;
         private const int LockTtlSeconds = 120;
+        private const int MaxPayloadBytes = 1048576;
+        private const string PolicyVersion = "owner-policy/v2.3";
+        private const string HomeNodeId = "node-a-osq-home";
+        private const string PeerNodeId = "node-b-federated-peer";
 
         public Server(string host, int port, string htmlPath, string relPath, string mirrorPath, string tempPath)
             : this(host, port, htmlPath, "", relPath, mirrorPath, tempPath)
@@ -305,6 +323,285 @@ namespace OsqLiveNetwork
                 foreach (byte b in hash) sb.Append(b.ToString("x2"));
                 return sb.ToString();
             }
+        }
+
+        private string CanonicalSerialize(object val)
+        {
+            var ser = NewSerializer();
+            if (val == null) return "null";
+            var dict = val as Dictionary<string, object>;
+            if (dict != null)
+            {
+                var keys = new List<string>(dict.Keys);
+                keys.Sort(StringComparer.Ordinal);
+                var sb = new StringBuilder("{");
+                for (int i = 0; i < keys.Count; i++)
+                {
+                    if (i > 0) sb.Append(",");
+                    sb.Append(ser.Serialize(keys[i]));
+                    sb.Append(":");
+                    sb.Append(CanonicalSerialize(dict[keys[i]]));
+                }
+                sb.Append("}");
+                return sb.ToString();
+            }
+            var list = val as ArrayList;
+            if (list != null)
+            {
+                var sb = new StringBuilder("[");
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (i > 0) sb.Append(",");
+                    sb.Append(CanonicalSerialize(list[i]));
+                }
+                sb.Append("]");
+                return sb.ToString();
+            }
+            var objArr = val as object[];
+            if (objArr != null)
+            {
+                var sb = new StringBuilder("[");
+                for (int i = 0; i < objArr.Length; i++)
+                {
+                    if (i > 0) sb.Append(",");
+                    sb.Append(CanonicalSerialize(objArr[i]));
+                }
+                sb.Append("]");
+                return sb.ToString();
+            }
+            return ser.Serialize(val);
+        }
+
+        private string CanonicalHash(object val)
+        {
+            return Sha256Hex(CanonicalSerialize(val));
+        }
+
+        private static bool ValidateSecretRef(string authRef, out string err)
+        {
+            err = "";
+            string val = (authRef ?? "").Trim();
+            if (string.IsNullOrEmpty(val) || val.Equals("NONE", StringComparison.OrdinalIgnoreCase)) return true;
+            string low = val.ToLowerInvariant();
+            if (low.StartsWith("bearer ") || low.Contains("eyj") || low.Contains("private key") || low.Contains("password=") || low.Contains("secret="))
+            {
+                err = "Air-Lock Policy Blocked: secret references only (ENV:*, VAULT:*, SECRETREF:*, or NONE); raw credentials forbidden.";
+                return false;
+            }
+            string up = val.ToUpperInvariant();
+            if (!up.StartsWith("ENV:") && !up.StartsWith("VAULT:") && !up.StartsWith("SECRETREF:"))
+            {
+                err = "Air-Lock Policy Blocked: authRef must use ENV:, VAULT:, SECRETREF:, or NONE.";
+                return false;
+            }
+            return true;
+        }
+
+        private void InitControlPlaneState()
+        {
+            long nowEpoch = NowEpoch();
+            string leaseExp = DateTime.UtcNow.AddSeconds(300).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+            _fencingCounter = 0;
+            _entityMaxFencing.Clear();
+            _idempotencyIndex.Clear();
+            _tasks.Clear();
+            _taskOrder.Clear();
+            _outbox.Clear();
+            _restrictedAudit.Clear();
+            _marketplaceReplays.Clear();
+            _connectorOutcomes.Clear();
+            _immutableSnapshots.Clear();
+            _registrations.Clear();
+
+            _registrations["x_osq"] = new Dictionary<string, object>
+            {
+                { "registrationId", "REG-XOSQ-NODEA-01" },
+                { "holonId", "x_osq" },
+                { "instanceId", "x_osq-node-a-01" },
+                { "homeNodeId", HomeNodeId },
+                { "version", "2.3.0" },
+                { "status", "ACTIVE" },
+                { "routable", true },
+                { "capabilities", new ArrayList(new[] { "osq.forecast-intake", "osq.forecast-cleansing", "osq.quipu-intelligence", "osq.forecast-governance", "osq.by-transformation", "osq.integration-connectors" }) },
+                { "grantedScopes", new ArrayList(new[] { "crm.read", "crm.write", "cpq.write", "osq.read", "osq.write", "gard.artifact.exchange", "connector.fulfillment.execute", "analytics.duckdb.read", "model.gateway.invoke", "process.studio.submit_task" }) },
+                { "healthEndpoint", "/health" },
+                { "artifactHash", CanonicalHash(new Dictionary<string, object> { { "holonId", "x_osq" }, { "version", "2.3.0" } }) },
+                { "registeredAt", UtcNowIso() },
+                { "leaseExpiresAt", leaseExp },
+                { "leaseExpiresEpoch", nowEpoch + 300 },
+                { "reason", "Signed manifest verified and health ready" }
+            };
+            _registrations["quipu-observer"] = new Dictionary<string, object>
+            {
+                { "registrationId", "REG-QUIPU-7100" },
+                { "holonId", "quipu-observer" },
+                { "instanceId", "quipu-node-a-01" },
+                { "homeNodeId", HomeNodeId },
+                { "version", "1.0.0" },
+                { "status", "ACTIVE" },
+                { "routable", true },
+                { "capabilities", new ArrayList(new[] { "intelligence.quipu.evaluate" }) },
+                { "grantedScopes", new ArrayList(new[] { "analytics.duckdb.read", "governance.intent.emit" }) },
+                { "healthEndpoint", "http://127.0.0.1:7100/health" },
+                { "registeredAt", UtcNowIso() },
+                { "leaseExpiresAt", leaseExp },
+                { "leaseExpiresEpoch", nowEpoch + 300 }
+            };
+            _registrations["x_ModelGateway"] = new Dictionary<string, object>
+            {
+                { "registrationId", "REG-MODELGW-01" },
+                { "holonId", "x_ModelGateway" },
+                { "instanceId", "model-gw-01" },
+                { "homeNodeId", HomeNodeId },
+                { "version", "1.0.0" },
+                { "status", "ACTIVE" },
+                { "routable", true },
+                { "capabilities", new ArrayList(new[] { "model.gateway.invoke" }) },
+                { "grantedScopes", new ArrayList(new[] { "model.gateway.invoke" }) },
+                { "healthEndpoint", "/health" },
+                { "registeredAt", UtcNowIso() },
+                { "leaseExpiresAt", leaseExp },
+                { "leaseExpiresEpoch", nowEpoch + 300 }
+            };
+            _registrations["ProcessStudio"] = new Dictionary<string, object>
+            {
+                { "registrationId", "REG-PROCSTUDIO-01" },
+                { "holonId", "ProcessStudio" },
+                { "instanceId", "process-studio-01" },
+                { "homeNodeId", HomeNodeId },
+                { "version", "1.0.0" },
+                { "status", "ACTIVE" },
+                { "routable", true },
+                { "capabilities", new ArrayList(new[] { "workflow.process.orchestrate" }) },
+                { "grantedScopes", new ArrayList(new[] { "process.studio.submit_task" }) },
+                { "healthEndpoint", "/health" },
+                { "registeredAt", UtcNowIso() },
+                { "leaseExpiresAt", leaseExp },
+                { "leaseExpiresEpoch", nowEpoch + 300 }
+            };
+
+            _meshState = new Dictionary<string, object>
+            {
+                { "homeNodeId", HomeNodeId },
+                { "peerNodeId", PeerNodeId },
+                { "protocolVersion", "holon-mesh/2.3" },
+                { "peerBindings", new Dictionary<string, object>() },
+                { "peerInbox", new ArrayList() },
+                { "seenEnvelopeIds", new ArrayList() },
+                { "advertisedWithdrawnCount", 0 },
+                { "nodeB", new Dictionary<string, object> {
+                    { "nodeId", PeerNodeId },
+                    { "localGrants", new ArrayList(new[] { "peer.local.read", "peer.local.write" }) },
+                    { "localOwnedState", new Dictionary<string, object>() },
+                    { "pendingHomeNodeQueue", new ArrayList() },
+                    { "selfPromotedToOwner", false }
+                }}
+            };
+        }
+
+        private void RecordRestrictedAudit(string identity, string decision, string reason, string corrId, string taskId)
+        {
+            string safeId = (identity ?? "unknown");
+            if (safeId.Length > 80) safeId = safeId.Substring(0, 80);
+            string safeReason = (reason ?? "");
+            if (safeReason.Length > 240) safeReason = safeReason.Substring(0, 240);
+            _restrictedAudit.Add(new Dictionary<string, object>
+            {
+                { "seq", _restrictedAudit.Count + 1 },
+                { "time", UtcNowIso() },
+                { "identity", safeId },
+                { "policyVersion", PolicyVersion },
+                { "decision", decision },
+                { "reason", safeReason },
+                { "correlation_id", corrId ?? "" },
+                { "task_id", taskId ?? "" }
+            });
+            while (_restrictedAudit.Count > 500) _restrictedAudit.RemoveAt(0);
+        }
+
+        private bool CheckActiveRoute(string holonId, out string err)
+        {
+            err = "";
+            Dictionary<string, object> reg;
+            if (!_registrations.TryGetValue(holonId, out reg))
+            {
+                err = "Hold/Reject: Holon '" + holonId + "' has no registration record.";
+                return false;
+            }
+            long expEpoch = (long)GetNum(reg, "leaseExpiresEpoch", 0);
+            if (expEpoch < NowEpoch() && GetStr(reg, "status") == "ACTIVE")
+            {
+                reg["status"] = "EXPIRED";
+                reg["routable"] = false;
+                reg["reason"] = "Registration lease expired";
+                _meshState["advertisedWithdrawnCount"] = (int)GetNum(_meshState, "advertisedWithdrawnCount", 0) + 1;
+            }
+            if (GetStr(reg, "status") != "ACTIVE" || !GetBool(reg, "routable", false))
+            {
+                err = "No routable capability for '" + holonId + "' (status=" + GetStr(reg, "status") + ", reason=" + GetStr(reg, "reason", "withdrawn") + ").";
+                return false;
+            }
+            return true;
+        }
+
+        private Dictionary<string, object> BuildCanonicalObjects(string action, string actor, Dictionary<string, object> payload, string corrId, string causationId)
+        {
+            string seedHex = CanonicalHash(new Dictionary<string, object> { { "action", action }, { "ticks", DateTime.UtcNow.Ticks }, { "payload", payload } }).Substring(0, 12);
+            string taskId = "task-" + seedHex;
+            string useCorr = string.IsNullOrEmpty(corrId) ? ("corr-" + seedHex) : corrId;
+            string useCaus = string.IsNullOrEmpty(causationId) ? taskId : causationId;
+            string digest = CanonicalHash(payload);
+            string now = UtcNowIso();
+            return new Dictionary<string, object>
+            {
+                { "correlation_id", useCorr },
+                { "causation_id", useCaus },
+                { "task_id", taskId },
+                { "task", new Dictionary<string, object> {
+                    { "taskId", taskId }, { "correlation_id", useCorr }, { "causation_id", useCaus },
+                    { "source", "x_hubcore" }, { "target", "x_osq" }, { "operation", action }, { "actor", actor },
+                    { "state", "COMPLETED" }, { "timestampUtc", now }
+                }},
+                { "result", new Dictionary<string, object> {
+                    { "resultId", "res-" + seedHex }, { "taskId", taskId }, { "correlation_id", useCorr }, { "causation_id", useCaus },
+                    { "producer", "x_osq" }, { "status", "SUCCESS" }, { "contentHash", digest }
+                }},
+                { "event", new Dictionary<string, object> {
+                    { "eventId", "evt-" + seedHex }, { "taskId", taskId }, { "correlation_id", useCorr }, { "causation_id", useCaus },
+                    { "type", "osq." + action }, { "producer", "x_osq" }, { "timestampUtc", now }
+                }},
+                { "artifact", new Dictionary<string, object> {
+                    { "artifactId", "art-" + seedHex }, { "taskId", taskId }, { "correlation_id", useCorr }, { "causation_id", useCaus },
+                    { "type", "application/json;kind=mutation_receipt" }, { "sha256", digest }
+                }}
+            };
+        }
+
+        private Dictionary<string, object> ExportWatermarkSnapshot(string actor, string reason)
+        {
+            int rev = (int)GetNum(_relational, "revision", 1);
+            string digest = CanonicalHash(_relational);
+            var snap = new Dictionary<string, object>
+            {
+                { "snapshotId", "PARQ-WM-REV" + rev + "-" + digest.Substring(0, 8) },
+                { "format", "immutable-parquet-watermark/v2.3" },
+                { "watermarkRevision", rev },
+                { "schemaVersion", GetStr(_relational, "schemaVersion", "osq.relational.static/v2") },
+                { "contentHash", digest },
+                { "createdAt", UtcNowIso() },
+                { "createdBy", actor },
+                { "reason", reason },
+                { "counts", new Dictionary<string, object> {
+                    { "accounts", EnsureList(_relational, "accounts").Count },
+                    { "opportunities", EnsureList(_relational, "opportunities").Count },
+                    { "budgets", EnsureList(_relational, "budgets").Count },
+                    { "quotes", EnsureList(_relational, "quotes").Count },
+                    { "items", EnsureList(_relational, "items").Count }
+                }}
+            };
+            _immutableSnapshots.Add(snap);
+            while (_immutableSnapshots.Count > 50) _immutableSnapshots.RemoveAt(0);
+            return snap;
         }
 
         private void AtomicWrite(string path, Dictionary<string, object> data)
@@ -375,6 +672,8 @@ namespace OsqLiveNetwork
                 {
                     EvaluateHeuristicsOrder(null);
                 }
+                InitControlPlaneState();
+                ExportWatermarkSnapshot("system", "bootstrap");
             }
         }
 
@@ -396,8 +695,9 @@ namespace OsqLiveNetwork
         {
             var hc = EnsureDict(_relational, "heuristicsConfig");
             if (string.IsNullOrEmpty(GetStr(hc, "activePreset"))) hc["activePreset"] = "RENOPLUS_CONSOLIDATION_NORTH_STAR";
+            if (string.IsNullOrEmpty(GetStr(hc, "architectureMode"))) hc["architectureMode"] = "UNIFIED_PHYSICAL_MARKETPLACE_DIJKSTRA";
             if (string.IsNullOrEmpty(GetStr(hc, "updatedAt"))) hc["updatedAt"] = UtcNowIso();
-            if (string.IsNullOrEmpty(GetStr(hc, "updatedBy"))) hc["updatedBy"] = "Snehal Patel";
+            if (string.IsNullOrEmpty(GetStr(hc, "updatedBy"))) hc["updatedBy"] = "Principal Architect";
 
             var sla = EnsureDict(hc, "slaAndTiming");
             if (!sla.ContainsKey("immediateCheckHorizonDays")) sla["immediateCheckHorizonDays"] = 10;
@@ -409,6 +709,11 @@ namespace OsqLiveNetwork
             if (!sla.ContainsKey("mulesoftReservationHorizonDays")) sla["mulesoftReservationHorizonDays"] = 30;
             if (!sla.ContainsKey("creditHoldAutoShiftRdd")) sla["creditHoldAutoShiftRdd"] = true;
             if (!sla.ContainsKey("holdPeeledLinesToRdd")) sla["holdPeeledLinesToRdd"] = true;
+            if (!sla.ContainsKey("alertWindowDays")) sla["alertWindowDays"] = 10;
+            if (!sla.ContainsKey("csrEarlyNoticeDays")) sla["csrEarlyNoticeDays"] = 5;
+            if (!sla.ContainsKey("expediteSurgeWeight")) sla["expediteSurgeWeight"] = 0.35;
+            if (!sla.ContainsKey("consolidationTouchLaborUsd")) sla["consolidationTouchLaborUsd"] = 18.5;
+            if (!sla.ContainsKey("holdingPenaltyPerDayUsd")) sla["holdingPenaltyPerDayUsd"] = 4.25;
 
             var org = EnsureDict(hc, "organizationAndMigration");
             if (string.IsNullOrEmpty(GetStr(org, "defaultOrgProfile"))) org["defaultOrgProfile"] = "MULTIFAMILY_RENO";
@@ -418,6 +723,10 @@ namespace OsqLiveNetwork
             if (!org.ContainsKey("hospitalityCoordinatedFutureMonthOnly")) org["hospitalityCoordinatedFutureMonthOnly"] = true;
             if (!org.ContainsKey("requirePlantStatusRL")) org["requirePlantStatusRL"] = true;
             if (!org.ContainsKey("excludeOpportunityConditionInBy")) org["excludeOpportunityConditionInBy"] = true;
+            org["virtualWarehousesAllowed"] = false;
+            org["snowflakeRole"] = "analytical-export-only";
+            if (!org.ContainsKey("directSapApiTimePhased")) org["directSapApiTimePhased"] = true;
+            if (!org.ContainsKey("prohibitVirtualWarehouseMroHijack")) org["prohibitVirtualWarehouseMroHijack"] = true;
 
             var ful = EnsureDict(hc, "fulfillmentAndKitting");
             if (string.IsNullOrEmpty(GetStr(ful, "defaultFulfillmentMode"))) ful["defaultFulfillmentMode"] = "RP_KITTED_ZPIR";
@@ -440,6 +749,13 @@ namespace OsqLiveNetwork
             if (!ful.ContainsKey("requireSaveReopenUnitNumber")) ful["requireSaveReopenUnitNumber"] = true;
             if (!ful.ContainsKey("dailyZstockNegativeReview")) ful["dailyZstockNegativeReview"] = true;
             if (!ful.ContainsKey("outboundPrintDateValidation")) ful["outboundPrintDateValidation"] = true;
+            if (!ful.ContainsKey("unifiedMarketplaceDijkstra")) ful["unifiedMarketplaceDijkstra"] = true;
+            if (!ful.ContainsKey("dijkstraTrafficWeightFactor")) ful["dijkstraTrafficWeightFactor"] = 1.0;
+            if (!ful.ContainsKey("ctoSeasonalityThreshold")) ful["ctoSeasonalityThreshold"] = 0.65;
+            if (!ful.ContainsKey("modularBomFlattening")) ful["modularBomFlattening"] = true;
+            if (!ful.ContainsKey("sameDayStoDupGuard")) ful["sameDayStoDupGuard"] = true;
+            if (!ful.ContainsKey("ifrAutoPoEnabled")) ful["ifrAutoPoEnabled"] = true;
+            if (!ful.ContainsKey("cancelPoReductionGate")) ful["cancelPoReductionGate"] = true;
 
             var scb = EnsureDict(hc, "forecastAndScb");
             if (string.IsNullOrEmpty(GetStr(scb, "forecastTimePhasingMode"))) scb["forecastTimePhasingMode"] = "FRONT_LOAD_FIRST_MONDAY";
@@ -507,6 +823,17 @@ namespace OsqLiveNetwork
                 org["defaultOrgProfile"] = "WHOLESALE_COMMERCIAL";
                 ful["defaultFulfillmentMode"] = "WHOLESALE_MRO"; ful["peelOffRoutingMode"] = "DIRECT_MRO_FLEX"; ful["expandKitToDcStockedSkus"] = false; ful["dcLaborCapacityMaxPct"] = 95;
                 scb["forecastTimePhasingMode"] = "WEEKLY_EVEN_SPREAD"; scb["scbEoqServiceLevelPct"] = 95.0; scb["scbLeadTimeSurvivalQuantile"] = "p50";
+            }
+            else if (presetId == "UNIFIED_MARKETPLACE_DIJKSTRA_DROPSHIP")
+            {
+                sla["immediateCheckHorizonDays"] = 10; sla["scheduledRecheckLeadDays"] = 6; sla["standardKittingLeadDays"] = 5; sla["linehaulTransitSlaDays"] = 2;
+                sla["creditHoldAutoShiftRdd"] = true; sla["holdPeeledLinesToRdd"] = true; sla["alertWindowDays"] = 10; sla["csrEarlyNoticeDays"] = 5; sla["expediteSurgeWeight"] = 0.40;
+                org["defaultOrgProfile"] = "UNIFIED_PHYSICAL_MARKETPLACE"; org["salesAreaRouting"] = "SALES_AREA_20_UNIFIED";
+                org["virtualWarehousesAllowed"] = false; org["snowflakeRole"] = "analytical-export-only"; org["directSapApiTimePhased"] = true;
+                ful["defaultFulfillmentMode"] = "UNIFIED_MARKETPLACE_DIRECT"; ful["peelOffRoutingMode"] = "DIJKSTRA_DROPSHIP_OR_CONSOLIDATE";
+                ful["unifiedMarketplaceDijkstra"] = true; ful["expandKitToDcStockedSkus"] = true; ful["trueFloorAtpExclude916AndPastDuePo"] = true;
+                ful["dcLaborCapacityMaxPct"] = 85; ful["modularBomFlattening"] = true; ful["sameDayStoDupGuard"] = true; ful["ifrAutoPoEnabled"] = true;
+                scb["forecastTimePhasingMode"] = "FRONT_LOAD_FIRST_MONDAY"; scb["scbEoqServiceLevelPct"] = 97.5; scb["scbLeadTimeSurvivalQuantile"] = "p95";
             }
         }
 
@@ -907,8 +1234,408 @@ namespace OsqLiveNetwork
                 { "deepMapEvents", deepMapEvents },
                 { "lineDecisions", lineDecisions }
             };
+            EnrichTx03Tx77Order(result, q, hc, deepMapEvents);
             _relational["lastHeuristicsEvaluation"] = result;
             return result;
+        }
+
+        private static string[] PhysicalDcSpecs = new[]
+        {
+            "GA02|Atlanta Kitting Hub|620|300|1.18|0.86|true",
+            "NC34|Charlotte Spoke DC|690|265|1.08|0.72|false",
+            "TX03|Dallas Kitting Hub|420|330|1.26|0.91|true",
+            "TX77|Houston Regional DC|455|395|1.29|0.93|false",
+            "IL30|Chicago Kitting Hub|535|180|1.24|0.89|true",
+            "NJ22|New Jersey Kitting Hub|780|175|1.34|0.96|true",
+            "PA15|Philadelphia Spoke DC|750|195|1.21|0.84|false",
+            "CA20|Southern CA Kitting Hub|130|315|1.38|0.95|true",
+            "FL14|Orlando Kitting Hub|685|410|1.16|0.82|true",
+            "AZ17|Phoenix Regional Hub|215|325|1.12|0.78|false",
+            "WA09|Seattle Pacific Hub|115|85|1.15|0.79|false",
+            "CO11|Denver Mountain Hub|315|235|1.09|0.69|false",
+            "AL04|Birmingham Spoke DC|575|315|1.04|0.61|false",
+            "FL08|Jacksonville Spoke DC|685|365|1.09|0.68|false",
+            "OK12|Oklahoma City Spoke DC|415|285|1.02|0.55|false",
+            "MN55|Minneapolis Spoke DC|475|125|1.05|0.63|false",
+            "MO18|St Louis Spoke DC|505|235|1.07|0.66|false",
+            "OH24|Columbus Spoke DC|625|210|1.11|0.71|false",
+            "MA07|Boston Spoke DC|820|125|1.25|0.88|false",
+            "MD19|Baltimore Spoke DC|735|220|1.22|0.85|false",
+            "CA42|Oakland NorCal Spoke DC|90|220|1.27|0.90|false",
+            "FL31|Miami South Spoke DC|710|465|1.28|0.91|false",
+            "OR11|Portland Spoke DC|110|130|1.08|0.67|false",
+            "NV06|Reno West Spoke DC|140|205|1.06|0.58|false",
+            "UT08|Salt Lake Spoke DC|220|195|1.03|0.54|false"
+        };
+
+        private static string[] PhysicalEdgeSpecs = new[]
+        {
+            "GA02|NC34|4.5|1.12", "GA02|AL04|3.0|1.04", "GA02|FL08|5.5|1.09", "GA02|FL14|7.0|1.14",
+            "GA02|TX03|13.0|1.20", "GA02|OH24|9.5|1.14", "NC34|MD19|6.5|1.18", "NC34|PA15|8.0|1.20",
+            "TX03|TX77|4.2|1.28", "TX03|OK12|3.5|1.03", "TX03|CO11|12.5|1.08", "TX03|MO18|10.5|1.10",
+            "TX03|AZ17|15.0|1.15", "IL30|MN55|6.5|1.06", "IL30|MO18|5.0|1.11", "IL30|OH24|6.0|1.14",
+            "NJ22|PA15|2.0|1.32", "NJ22|MA07|4.5|1.26", "NJ22|MD19|3.5|1.25", "CA20|CA42|6.0|1.30",
+            "CA20|AZ17|6.0|1.18", "CA20|NV06|7.5|1.10", "FL14|FL08|2.5|1.08", "FL14|FL31|4.0|1.26",
+            "WA09|OR11|3.2|1.10", "OR11|CA42|10.0|1.12", "CO11|UT08|8.0|1.05", "UT08|NV06|8.0|1.04"
+        };
+
+        private Dictionary<string, object> BuildPhysicalDcGraph()
+        {
+            var nodes = new ArrayList();
+            var nodeMap = new Dictionary<string, Dictionary<string, object>>();
+            foreach (string spec in PhysicalDcSpecs)
+            {
+                string[] p = spec.Split('|');
+                var nd = new Dictionary<string, object>
+                {
+                    { "dc", p[0] }, { "name", p[1] }, { "x", int.Parse(p[2]) }, { "y", int.Parse(p[3]) },
+                    { "trafficWeight", double.Parse(p[4], System.Globalization.CultureInfo.InvariantCulture) },
+                    { "populationDensityIndex", double.Parse(p[5], System.Globalization.CultureInfo.InvariantCulture) },
+                    { "isKittingHub", p[6] == "true" }, { "physicalOnly", true }
+                };
+                nodes.Add(nd);
+                nodeMap[p[0]] = nd;
+            }
+            var emaMap = EnsureDict(_relational, "rfidEdgeWeights");
+            var edges = new ArrayList();
+            foreach (string es in PhysicalEdgeSpecs)
+            {
+                string[] ep = es.Split('|');
+                double baseHrs = double.Parse(ep[2], System.Globalization.CultureInfo.InvariantCulture);
+                double traf = double.Parse(ep[3], System.Globalization.CultureInfo.InvariantCulture);
+                string keyFwd = ep[0] + "->" + ep[1];
+                string keyRev = ep[1] + "->" + ep[0];
+                double ema = emaMap.ContainsKey(keyFwd) ? GetNum(emaMap, keyFwd, 1.0) : (emaMap.ContainsKey(keyRev) ? GetNum(emaMap, keyRev, 1.0) : 1.0);
+                double wCost = Math.Round(baseHrs * traf * ema, 2);
+                edges.Add(new Dictionary<string, object>
+                {
+                    { "from", ep[0] }, { "to", ep[1] }, { "baseHours", baseHrs },
+                    { "trafficWeight", traf }, { "rfidEmaMultiplier", Math.Round(ema, 3) }, { "effectiveWeight", wCost }
+                });
+            }
+            return new Dictionary<string, object> { { "nodes", nodes }, { "nodeMap", nodeMap }, { "edges", edges } };
+        }
+
+        private Dictionary<string, object> RunWeightedDijkstra(string sourceDc, string targetDc, double unitQty, Dictionary<string, object> hc)
+        {
+            string src = string.IsNullOrEmpty(sourceDc) ? "NC34" : sourceDc.Trim().ToUpperInvariant();
+            string dst = string.IsNullOrEmpty(targetDc) ? "GA02" : targetDc.Trim().ToUpperInvariant();
+            var g = BuildPhysicalDcGraph();
+            var nodeMap = (Dictionary<string, Dictionary<string, object>>)g["nodeMap"];
+            var adj = new Dictionary<string, List<KeyValuePair<string, double>>>();
+            foreach (string k in nodeMap.Keys) adj[k] = new List<KeyValuePair<string, double>>();
+            var baseHrsMap = new Dictionary<string, double>();
+            foreach (object eObj in EnsureList(g, "edges"))
+            {
+                var e = eObj as Dictionary<string, object>;
+                if (e == null) continue;
+                string u = GetStr(e, "from"), v = GetStr(e, "to");
+                double w = GetNum(e, "effectiveWeight", 6.0);
+                double bh = GetNum(e, "baseHours", 6.0);
+                if (!adj.ContainsKey(u)) adj[u] = new List<KeyValuePair<string, double>>();
+                if (!adj.ContainsKey(v)) adj[v] = new List<KeyValuePair<string, double>>();
+                adj[u].Add(new KeyValuePair<string, double>(v, w));
+                adj[v].Add(new KeyValuePair<string, double>(u, w));
+                baseHrsMap[u + "|" + v] = bh;
+                baseHrsMap[v + "|" + u] = bh;
+            }
+            var dist = new Dictionary<string, double>();
+            var prev = new Dictionary<string, string>();
+            var unvisited = new HashSet<string>(adj.Keys);
+            foreach (string k in adj.Keys) dist[k] = 1e9;
+            if (!dist.ContainsKey(src)) { dist[src] = 0.0; unvisited.Add(src); adj[src] = new List<KeyValuePair<string, double>>(); }
+            dist[src] = 0.0;
+            while (unvisited.Count > 0)
+            {
+                string best = null; double bestD = 1e9;
+                foreach (string u in unvisited) { if (dist[u] < bestD) { bestD = dist[u]; best = u; } }
+                if (best == null || best == dst) break;
+                unvisited.Remove(best);
+                foreach (var edge in adj[best])
+                {
+                    if (!unvisited.Contains(edge.Key)) continue;
+                    double alt = dist[best] + edge.Value;
+                    if (alt < dist[edge.Key]) { dist[edge.Key] = alt; prev[edge.Key] = best; }
+                }
+            }
+            var path = new ArrayList();
+            double totalHours = 0.0;
+            if (src == dst) { path.Add(src); }
+            else if (prev.ContainsKey(dst))
+            {
+                var stack = new List<string>();
+                string cur = dst;
+                while (!string.IsNullOrEmpty(cur)) { stack.Add(cur); prev.TryGetValue(cur, out cur); }
+                stack.Reverse();
+                for (int i = 0; i < stack.Count; i++)
+                {
+                    path.Add(stack[i]);
+                    if (i > 0) { double bh; if (baseHrsMap.TryGetValue(stack[i - 1] + "|" + stack[i], out bh)) totalHours += bh; }
+                }
+            }
+            else { path.Add(src); path.Add(dst); totalHours = 12.0; }
+            double wScore = (src == dst) ? 0.0 : (dist.ContainsKey(dst) && dist[dst] < 1e8 ? Math.Round(dist[dst], 2) : 14.5);
+            double estDays = Math.Max(0.5, Math.Round(totalHours / 10.0, 1));
+            var sla = EnsureDict(hc, "slaAndTiming");
+            double touchLabor = GetNum(sla, "consolidationTouchLaborUsd", 18.5);
+            double holdPerDay = GetNum(sla, "holdingPenaltyPerDayUsd", 4.25);
+            double consCost = Math.Round((src == dst ? 0.0 : touchLabor) + totalHours * 1.45 + Math.Max(1.0, unitQty) * 0.65 + estDays * holdPerDay, 2);
+            double dropCost = Math.Round((src == dst ? 6.0 : 28.0) + totalHours * 1.95 + Math.Max(1.0, unitQty) * 0.40, 2);
+            double diffUsd = Math.Round(consCost - dropCost, 2);
+            double holdUpcharge = Math.Round(Math.Max(0.0, estDays * holdPerDay), 2);
+            string recMode = (src == dst || diffUsd <= 12.0) ? "CONSOLIDATED_TRANSFER" : "SPLIT_DROPSHIP_DIRECT";
+            return new Dictionary<string, object>
+            {
+                { "sourceDc", src }, { "targetDc", dst }, { "path", path }, { "weightedDijkstraCost", wScore },
+                { "estimatedHours", Math.Round(totalHours, 1) }, { "estimatedDays", estDays },
+                { "consolidationCostUsd", consCost }, { "directSplitDropshipCostUsd", dropCost },
+                { "consolidationDifferentialUsd", diffUsd }, { "optionalHoldingCostUpchargeUsd", holdUpcharge },
+                { "recommendedMode", recMode }
+            };
+        }
+
+        private void EnrichTx03Tx77Order(Dictionary<string, object> result, Dictionary<string, object> quote, Dictionary<string, object> hc, ArrayList deepMapEvents)
+        {
+            var org = EnsureDict(hc, "organizationAndMigration");
+            var sla = EnsureDict(hc, "slaAndTiming");
+            var ful = EnsureDict(hc, "fulfillmentAndKitting");
+            org["virtualWarehousesAllowed"] = false;
+            org["snowflakeRole"] = "analytical-export-only";
+            double surgeW = GetNum(sla, "expediteSurgeWeight", 0.35);
+            double ctoThresh = GetNum(ful, "ctoSeasonalityThreshold", 0.65);
+            string kittingDc = GetStr(result, "kittingDc", "GA02");
+            var lines = EnsureList(result, "lineDecisions");
+            int alerts10d = 0, csr5dCount = 0, sigma3Pass = 0, ctoCount = 0;
+            double maxSigma2 = 0.0, totalConsCost = 0.0, totalDropCost = 0.0;
+            var ctoList = new ArrayList();
+            var modBuckets = new Dictionary<string, ArrayList>();
+
+            foreach (object lObj in lines)
+            {
+                var ld = lObj as Dictionary<string, object>;
+                if (ld == null) continue;
+                string sku = GetStr(ld, "sku");
+                int qty = (int)Math.Max(1, GetNum(ld, "qty", 1));
+                int tf = (int)GetNum(ld, "trueFloorAvail", 0);
+                int proj = (int)GetNum(ld, "projectedQty", 0);
+                string spoke = GetStr(ld, "spokeDc", kittingDc);
+                string sev = GetStr(ld, "severity", "ok");
+                string cat = GetStr(ld, "sapItemCategory", "ZTAN");
+
+                double deficitRatio = (qty > 0) ? Math.Max(0.0, (double)(qty - tf) / (double)qty) : 0.0;
+                double sigma2Pct = Math.Round(Math.Min(99.5, (deficitRatio * 68.0 + surgeW * 24.0 + (proj < qty ? 18.0 : 0.0))), 2);
+                double sigma3Pct = (tf >= qty) ? 0.12 : (proj >= qty ? 0.24 : Math.Round(Math.Min(45.0, 0.35 + deficitRatio * 18.0 * surgeW), 2));
+                bool alert10d = (sigma2Pct >= 15.0) || (tf < qty);
+                if (sigma2Pct > maxSigma2) maxSigma2 = sigma2Pct;
+                if (sigma3Pct < 0.27) sigma3Pass++;
+                if (alert10d) { alerts10d++; csr5dCount++; }
+
+                double ctoScore = Math.Round(Math.Min(0.99, (sev != "ok" ? 0.72 : 0.38) + (cat == "ZTNF" || cat == "ZTAS" ? 0.22 : 0.08) + surgeW * 0.2), 2);
+                string ctoRec = ctoScore >= ctoThresh ? (cat == "ZTAS" ? "SUPPLIER_DROPSHIP_SLA" : "CTO_ROVING_STOCKPILE") : "CONSOLIDATED_HOLDING_COST_UPCHARGE";
+                if (ctoScore >= ctoThresh) { ctoCount++; ctoList.Add(new Dictionary<string, object> { { "sku", sku }, { "ctoScore", ctoScore }, { "recommendation", ctoRec } }); }
+
+                var dRoute = RunWeightedDijkstra(sev == "ok" ? kittingDc : spoke, kittingDc, qty, hc);
+                totalConsCost += GetNum(dRoute, "consolidationCostUsd", 0);
+                totalDropCost += GetNum(dRoute, "directSplitDropshipCostUsd", 0);
+
+                ld["sigma2At10dPct"] = sigma2Pct;
+                ld["sigma3At6dPct"] = sigma3Pct;
+                ld["sigma3Pass"] = sigma3Pct < 0.27;
+                ld["expediteSurgeProb"] = Math.Round(surgeW * (1.0 + deficitRatio), 2);
+                ld["tenDayAlertTriggered"] = alert10d;
+                ld["alertRecipients"] = alert10d ? new[] { "Supervisor", "CSR", "Buyer" } : new string[0];
+                ld["csrCustomerNotifyMinDays"] = 5;
+                ld["ctoScore"] = ctoScore;
+                ld["ctoRecommendation"] = ctoRec;
+                ld["dijkstraRoute"] = dRoute;
+                ld["consolidationDifferentialUsd"] = dRoute["consolidationDifferentialUsd"];
+
+                string modKey = (sev == "ok" && cat != "ZTAS") ? "MOD-1-CORE-KIT" : (cat == "ZLAB" ? "MOD-SVC-INSTALL" : "MOD-2-FLEX-PEEL");
+                if (!modBuckets.ContainsKey(modKey)) modBuckets[modKey] = new ArrayList();
+                modBuckets[modKey].Add(sku);
+            }
+            var modularGroups = new ArrayList();
+            foreach (var kv in modBuckets)
+            {
+                modularGroups.Add(new Dictionary<string, object>
+                {
+                    { "moduleId", kv.Key }, { "coOccurrenceProb", kv.Key == "MOD-1-CORE-KIT" ? 0.94 : 0.78 },
+                    { "skus", kv.Value }, { "peelCandidate", kv.Key != "MOD-1-CORE-KIT" }
+                });
+            }
+            var rfidList = EnsureList(_relational, "rfidShipments");
+            result["tx03Tx77Architecture"] = new Dictionary<string, object>
+            {
+                { "virtualWarehousesAllowed", false },
+                { "snowflakeRole", "analytical-export-only" },
+                { "sapApiTimePhasedActive", true },
+                { "dijkstraBestPath", RunWeightedDijkstra(GetStr(result, "localDc", "NC34"), kittingDc, GetNum(result, "parentKitQty", 10), hc) },
+                { "consolidationDifferential", new Dictionary<string, object> {
+                    { "totalConsolidationCostUsd", Math.Round(totalConsCost, 2) },
+                    { "totalDirectDropshipCostUsd", Math.Round(totalDropCost, 2) },
+                    { "netDifferentialUsd", Math.Round(totalConsCost - totalDropCost, 2) },
+                    { "recommendedStrategy", (totalConsCost - totalDropCost) <= 15.0 ? "CONSOLIDATED_TRANSFER" : "SPLIT_DROPSHIP_WITH_HOLDING_OPTION" }
+                }},
+                { "stockoutGuardrails", new Dictionary<string, object> {
+                    { "alerts10dCount", alerts10d }, { "csr5dNoticeCount", csr5dCount },
+                    { "maxSigma2At10dPct", maxSigma2 }, { "sigma3At6dPassCount", sigma3Pass },
+                    { "ctoCandidatesCount", ctoCount }, { "ctoCandidates", ctoList }
+                }},
+                { "modularBomGroups", modularGroups },
+                { "activeRfidShipmentsCount", rfidList.Count }
+            };
+        }
+
+        private Dictionary<string, object> GetTimePhasedInventory(string dcFilter, string skuFilter)
+        {
+            lock (_stateLock)
+            {
+                EnsureHeuristicsConfig();
+                string dc = string.IsNullOrEmpty(dcFilter) ? "" : dcFilter.Trim().ToUpperInvariant();
+                string skuQ = string.IsNullOrEmpty(skuFilter) ? "" : skuFilter.Trim().ToUpperInvariant();
+                var rows = new ArrayList();
+                foreach (object iObj in EnsureList(_relational, "items"))
+                {
+                    var it = iObj as Dictionary<string, object>;
+                    if (it == null) continue;
+                    string sku = GetStr(it, "sku").ToUpperInvariant();
+                    if (!string.IsNullOrEmpty(skuQ) && sku.IndexOf(skuQ, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var floorMap = EnsureDict(it, "floorQohByDc");
+                    var commMap = EnsureDict(it, "committedQtyByDc");
+                    var s916Map = EnsureDict(it, "storage916QtyByDc");
+                    int pastDue = (int)GetNum(it, "unreceivedPastDuePoQty", 0);
+                    int expRepl = (int)GetNum(it, "expectedReplenishmentQty", 0);
+                    int replDays = (int)GetNum(it, "incomingReplenishmentDays", 7);
+                    var dcEntries = new ArrayList();
+                    foreach (var kv in floorMap)
+                    {
+                        if (!string.IsNullOrEmpty(dc) && !string.Equals(kv.Key, dc, StringComparison.OrdinalIgnoreCase)) continue;
+                        int fq = Convert.ToInt32(kv.Value);
+                        int cq = (int)GetNum(commMap, kv.Key, 0);
+                        int q916 = (int)GetNum(s916Map, kv.Key, 0);
+                        int avail0 = Math.Max(0, fq - cq - q916);
+                        dcEntries.Add(new Dictionary<string, object>
+                        {
+                            { "dc", kv.Key }, { "physicalOnly", true }, { "floorQoh", fq }, { "committedReservations", cq },
+                            { "storage916Excluded", q916 }, { "excludedPastDueCo09Po", pastDue },
+                            { "inTransitStoQty", expRepl }, { "shipperEtaDays", replDays },
+                            { "availableAtDate", new Dictionary<string, object> {
+                                { "T+0", avail0 }, { "T+3", avail0 + (replDays <= 3 ? expRepl : 0) },
+                                { "T+6", avail0 + (replDays <= 6 ? expRepl : 0) }, { "T+10", avail0 + (replDays <= 10 ? expRepl : 0) },
+                                { "T+14", avail0 + expRepl }
+                            }}
+                        });
+                    }
+                    rows.Add(new Dictionary<string, object> { { "sku", sku }, { "description", GetStr(it, "description") }, { "dcs", dcEntries } });
+                }
+                return new Dictionary<string, object>
+                {
+                    { "ok", true }, { "dataSource", "SAP_DIRECT_API" },
+                    { "snowflakeOperationalPipelineBypassed", true }, { "snowflakeRole", "analytical-export-only" },
+                    { "virtualWarehousesAllowed", false }, { "dcFilter", dc }, { "skuFilter", skuQ }, { "items", rows }
+                };
+            }
+        }
+
+        private Dictionary<string, object> GetUnifiedMarketplaceInventory(string targetDc, string skuFilter, int reqQty, bool includeVirtual, out int httpStatus)
+        {
+            httpStatus = 200;
+            if (includeVirtual)
+            {
+                httpStatus = 400;
+                return ErrorObj("VIRTUAL_WAREHOUSE_PROHIBITED: Virtual storage bins (TX03-in-TX77 / NJ22-in-PA50) cause MRO backorder hijacking and fake AP/on-hand distortion. Use Unified Physical Inventory Marketplace + Weighted Greedy Dijkstra.");
+            }
+            lock (_stateLock)
+            {
+                var hc = EnsureHeuristicsConfig();
+                string tgt = string.IsNullOrEmpty(targetDc) ? "TX77" : targetDc.Trim().ToUpperInvariant();
+                string skuQ = string.IsNullOrEmpty(skuFilter) ? "" : skuFilter.Trim().ToUpperInvariant();
+                int qNeed = Math.Max(1, reqQty);
+                var options = new ArrayList();
+                foreach (object iObj in EnsureList(_relational, "items"))
+                {
+                    var it = iObj as Dictionary<string, object>;
+                    if (it == null) continue;
+                    string sku = GetStr(it, "sku").ToUpperInvariant();
+                    if (!string.IsNullOrEmpty(skuQ) && sku.IndexOf(skuQ, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    var floorMap = EnsureDict(it, "floorQohByDc");
+                    var commMap = EnsureDict(it, "committedQtyByDc");
+                    var s916Map = EnsureDict(it, "storage916QtyByDc");
+                    foreach (var kv in floorMap)
+                    {
+                        int fq = Convert.ToInt32(kv.Value);
+                        int cq = (int)GetNum(commMap, kv.Key, 0);
+                        int q916 = (int)GetNum(s916Map, kv.Key, 0);
+                        int netAvail = Math.Max(0, fq - cq - q916);
+                        if (netAvail <= 0) continue;
+                        var route = RunWeightedDijkstra(kv.Key, tgt, qNeed, hc);
+                        options.Add(new Dictionary<string, object>
+                        {
+                            { "sku", sku }, { "description", GetStr(it, "description") }, { "sourceDc", kv.Key },
+                            { "targetDc", tgt }, { "physicalOnly", true }, { "netPhysicalAvail", netAvail },
+                            { "canFulfillQty", netAvail >= qNeed }, { "dijkstraRoute", route },
+                            { "recommendedMode", route["recommendedMode"] },
+                            { "consolidationDifferentialUsd", route["consolidationDifferentialUsd"] }
+                        });
+                    }
+                }
+                return new Dictionary<string, object>
+                {
+                    { "ok", true }, { "virtualWarehousesAllowed", false }, { "snowflakeRole", "analytical-export-only" },
+                    { "routingAlgorithm", "WEIGHTED_GREEDY_DIJKSTRA" }, { "targetDc", tgt }, { "requestedQty", qNeed },
+                    { "physicalOptionsCount", options.Count }, { "options", options }
+                };
+            }
+        }
+
+        private Dictionary<string, object> GetNodalLogisticsMap()
+        {
+            lock (_stateLock)
+            {
+                EnsureHeuristicsConfig();
+                var g = BuildPhysicalDcGraph();
+                var rfids = EnsureList(_relational, "rfidShipments");
+                if (rfids.Count == 0)
+                {
+                    rfids.Add(new Dictionary<string, object> {
+                        { "shipmentId", "IS-1001" }, { "shipmentType", "IS" }, { "lineStyle", "dashed" },
+                        { "fromDc", "NC34" }, { "toDc", "GA02" }, { "status", "IN_TRANSIT" }, { "protocol", "rust-rfid-open-tracker/v1" },
+                        { "tagId", "RUST-RFID-IS1001" }, { "baselineHours", 4.5 }, { "activatedAtUtc", UtcNowIso() }
+                    });
+                    rfids.Add(new Dictionary<string, object> {
+                        { "shipmentId", "CS-2001" }, { "shipmentType", "CS" }, { "lineStyle", "solid" },
+                        { "fromDc", "TX03" }, { "toDc", "TX77" }, { "status", "CUSTOMER_DISPATCHED" }, { "protocol", "rust-rfid-open-tracker/v1" },
+                        { "tagId", "RUST-RFID-CS2001" }, { "baselineHours", 4.2 }, { "activatedAtUtc", UtcNowIso() }
+                    });
+                }
+                var kanbanLanes = new Dictionary<string, object>
+                {
+                    { "TO_PICK", new ArrayList() }, { "IN_TRANSIT_IS", new ArrayList() },
+                    { "CUSTOMER_STAGED_CS", new ArrayList() }, { "QUARANTINE_RETURN", EnsureList(_relational, "receivingQuarantines") },
+                    { "AUTO_REPLEN_PO", EnsureList(_relational, "autoReplenishmentPos") }
+                };
+                foreach (object rObj in rfids)
+                {
+                    var rf = rObj as Dictionary<string, object>;
+                    if (rf == null) continue;
+                    if (GetStr(rf, "shipmentType") == "IS") ((ArrayList)kanbanLanes["IN_TRANSIT_IS"]).Add(rf);
+                    else ((ArrayList)kanbanLanes["CUSTOMER_STAGED_CS"]).Add(rf);
+                }
+                foreach (object qObj in EnsureList(_relational, "quotes"))
+                {
+                    var qd = qObj as Dictionary<string, object>;
+                    if (qd == null) continue;
+                    ((ArrayList)kanbanLanes["TO_PICK"]).Add(new Dictionary<string, object> { { "quoteId", GetStr(qd, "id") }, { "customer", GetStr(qd, "customer") }, { "localDc", GetStr(qd, "localDc", "NC34") } });
+                }
+                return new Dictionary<string, object>
+                {
+                    { "ok", true }, { "protocol", "rust-rfid-open-tracker/v1" }, { "virtualWarehousesAllowed", false },
+                    { "nodes", g["nodes"] }, { "edges", g["edges"] }, { "shipments", rfids },
+                    { "rfidEdgeWeights", EnsureDict(_relational, "rfidEdgeWeights") },
+                    { "kanbanLanes", kanbanLanes }, { "quipuNotes", EnsureList(_relational, "quipuNoteClassifications") },
+                    { "stockopolyBins", EnsureList(_relational, "stockopolyBinMappings") }, { "sapSignals", EnsureList(_relational, "sapSignals") }
+                };
+            }
         }
 
         private static ArrayList EnsureList(Dictionary<string, object> dict, string key)
@@ -989,20 +1716,44 @@ namespace OsqLiveNetwork
 
         private Dictionary<string, object> BuildStateEnvelope()
         {
+            return BuildStateEnvelope(null);
+        }
+
+        private Dictionary<string, object> BuildStateEnvelope(int? sinceCursor)
+        {
             lock (_stateLock)
             {
                 PruneTemp();
                 int rev = (int)GetNum(_relational, "revision", 1);
                 int trev = (int)GetNum(_temp, "revision", 1);
-                return new Dictionary<string, object>
+                Dictionary<string, object> xReg;
+                _registrations.TryGetValue("x_osq", out xReg);
+                var env = new Dictionary<string, object>
                 {
                     { "ok", true },
                     { "revision", rev },
                     { "tempRevision", trev },
+                    { "outboxCursor", _outbox.Count },
                     { "serverTime", UtcNowIso() },
+                    { "activeRegistration", new Dictionary<string, object> {
+                        { "holonId", xReg != null ? GetStr(xReg, "holonId", "x_osq") : "x_osq" },
+                        { "status", xReg != null ? GetStr(xReg, "status", "ACTIVE") : "ACTIVE" },
+                        { "routable", xReg != null && GetBool(xReg, "routable", true) },
+                        { "leaseExpiresAt", xReg != null ? GetStr(xReg, "leaseExpiresAt") : "" }
+                    }},
                     { "relational", _relational },
                     { "temp", _temp }
                 };
+                if (sinceCursor.HasValue)
+                {
+                    var replay = new ArrayList();
+                    foreach (var ob in _outbox)
+                    {
+                        if ((int)GetNum(ob, "seq", 0) > sinceCursor.Value) replay.Add(ob);
+                    }
+                    env["outboxEventsSinceCursor"] = replay;
+                }
+                return env;
             }
         }
 
@@ -1024,17 +1775,23 @@ namespace OsqLiveNetwork
 
         private void BroadcastSse(string eventType)
         {
+            BroadcastSse(eventType, _outbox.Count);
+        }
+
+        private void BroadcastSse(string eventType, int outboxSeq)
+        {
             string dataJson;
             lock (_stateLock)
             {
                 var packet = new Dictionary<string, object>
                 {
                     { "type", eventType },
+                    { "cursor", outboxSeq },
                     { "state", BuildStateEnvelope() }
                 };
                 dataJson = NewSerializer().Serialize(packet);
             }
-            byte[] payload = Encoding.UTF8.GetBytes("event: sync\ndata: " + dataJson + "\n\n");
+            byte[] payload = Encoding.UTF8.GetBytes("id: " + outboxSeq + "\nevent: sync\ndata: " + dataJson + "\n\n");
             PushRawToSseClients(payload);
         }
 
@@ -1429,9 +2186,118 @@ namespace OsqLiveNetwork
             var payload = body.ContainsKey("payload") && body["payload"] is Dictionary<string, object>
                 ? (Dictionary<string, object>)body["payload"]
                 : new Dictionary<string, object>();
+            string idempotencyKey = GetStr(body, "idempotencyKey").Trim();
+            string reqHash = CanonicalHash(new Dictionary<string, object> { { "action", action }, { "payload", payload } });
+            string corrId = GetStr(body, "correlationId", "corr-" + reqHash.Substring(0, 12));
+
+            int outboxSeq = 0;
+            Dictionary<string, object> receipts = null;
 
             lock (_stateLock)
             {
+                string routeErr;
+                if (!CheckActiveRoute("x_osq", out routeErr))
+                {
+                    RecordRestrictedAudit(actor, "DENY", routeErr, corrId, "");
+                    httpStatus = 503;
+                    return ErrorObj(routeErr);
+                }
+
+                Dictionary<string, object> existingIdem;
+                if (!string.IsNullOrEmpty(idempotencyKey) && _idempotencyIndex.TryGetValue(idempotencyKey, out existingIdem))
+                {
+                    if (!string.Equals(GetStr(existingIdem, "requestHash"), reqHash, StringComparison.Ordinal))
+                    {
+                        string msg = "Idempotency conflict: key '" + idempotencyKey + "' already bound to a different payload hash.";
+                        RecordRestrictedAudit(actor, "DENY", msg, GetStr(existingIdem, "correlationId"), GetStr(existingIdem, "taskId"));
+                        httpStatus = 409;
+                        var conf = ErrorObj(msg);
+                        conf["conflict"] = true;
+                        return conf;
+                    }
+                    RecordRestrictedAudit(actor, "ALLOW", "Idempotent replay for " + action, GetStr(existingIdem, "correlationId"), GetStr(existingIdem, "taskId"));
+                    var repEnv = BuildStateEnvelope();
+                    repEnv["idempotentReplay"] = true;
+                    repEnv["idempotencyKey"] = idempotencyKey;
+                    repEnv["taskId"] = existingIdem["taskId"];
+                    repEnv["correlationId"] = existingIdem["correlationId"];
+                    repEnv["causationId"] = existingIdem["causationId"];
+                    repEnv["outboxCursor"] = existingIdem["outboxCursor"];
+                    repEnv["taskReceipt"] = existingIdem["taskReceipt"];
+                    return repEnv;
+                }
+
+                int curRev = (int)GetNum(_relational, "revision", 1);
+                if (body.ContainsKey("expectedRevision") && body["expectedRevision"] != null && !string.IsNullOrEmpty(Convert.ToString(body["expectedRevision"]).Trim()))
+                {
+                    int expRev = (int)GetNum(body, "expectedRevision", -1);
+                    if (expRev != curRev)
+                    {
+                        string msg = "Owner validation rejected stale expectedRevision=" + expRev + " (current=" + curRev + ").";
+                        RecordRestrictedAudit(actor, "DENY", msg, corrId, "");
+                        httpStatus = 409;
+                        var conf = ErrorObj(msg);
+                        conf["conflict"] = true;
+                        return conf;
+                    }
+                }
+                else if (body.ContainsKey("expectedVersion") && body["expectedVersion"] != null && !string.IsNullOrEmpty(Convert.ToString(body["expectedVersion"]).Trim()))
+                {
+                    int expVer = (int)GetNum(body, "expectedVersion", -1);
+                    if (expVer != curRev)
+                    {
+                        string msg = "Owner validation rejected stale expectedVersion=" + expVer + " (current=" + curRev + ").";
+                        RecordRestrictedAudit(actor, "DENY", msg, corrId, "");
+                        httpStatus = 409;
+                        var conf = ErrorObj(msg);
+                        conf["conflict"] = true;
+                        return conf;
+                    }
+                }
+
+                PruneTemp();
+                string targetEkey = GetStr(body, "entityKey", GetStr(payload, "entityKey", GetStr(payload, "quoteId", GetStr(payload, "id", GetStr(payload, "opportunityId", GetStr(payload, "budgetId")))))).Trim();
+                string callerSession = GetStr(body, "sessionId", GetStr(payload, "sessionId")).Trim();
+                bool hasFence = (body.ContainsKey("fencingToken") && body["fencingToken"] != null && !string.IsNullOrEmpty(Convert.ToString(body["fencingToken"]).Trim()))
+                    || (payload.ContainsKey("fencingToken") && payload["fencingToken"] != null && !string.IsNullOrEmpty(Convert.ToString(payload["fencingToken"]).Trim()));
+                int callerFence = hasFence ? (int)GetNum(body.ContainsKey("fencingToken") ? body : payload, "fencingToken", -1) : -1;
+                if (!string.IsNullOrEmpty(targetEkey))
+                {
+                    var activeLock = FindByKey(EnsureList(_temp, "entityLocks"), "entityKey", targetEkey);
+                    int maxSeenFence = _entityMaxFencing.ContainsKey(targetEkey) ? _entityMaxFencing[targetEkey] : 0;
+                    if (activeLock != null)
+                    {
+                        int lockFence = (int)GetNum(activeLock, "fencingToken", 0);
+                        if (hasFence && callerFence != lockFence)
+                        {
+                            string msg = "Owner validation rejected stale fencingToken=" + callerFence + " for '" + targetEkey + "' (active=" + lockFence + ").";
+                            RecordRestrictedAudit(actor, "DENY", msg, corrId, "");
+                            httpStatus = 409;
+                            var conf = ErrorObj(msg);
+                            conf["conflict"] = true;
+                            return conf;
+                        }
+                        if (!string.IsNullOrEmpty(callerSession) && GetStr(activeLock, "sessionId") != callerSession)
+                        {
+                            string msg = "Owner validation rejected write to '" + targetEkey + "': lease held by session '" + GetStr(activeLock, "sessionId") + "'.";
+                            RecordRestrictedAudit(actor, "DENY", msg, corrId, "");
+                            httpStatus = 409;
+                            var conf = ErrorObj(msg);
+                            conf["conflict"] = true;
+                            return conf;
+                        }
+                    }
+                    else if (hasFence && callerFence < maxSeenFence)
+                    {
+                        string msg = "Owner validation rejected stale fencingToken=" + callerFence + " < latest fence=" + maxSeenFence + " on '" + targetEkey + "'.";
+                        RecordRestrictedAudit(actor, "DENY", msg, corrId, "");
+                        httpStatus = 409;
+                        var conf = ErrorObj(msg);
+                        conf["conflict"] = true;
+                        return conf;
+                    }
+                }
+
                 var accounts = EnsureList(_relational, "accounts");
                 var opps = EnsureList(_relational, "opportunities");
                 var budgets = EnsureList(_relational, "budgets");
@@ -1653,12 +2519,22 @@ namespace OsqLiveNetwork
                 }
                 else if (action == "connector.upsert")
                 {
+                    string secretErr;
+                    if (!ValidateSecretRef(GetStr(payload, "authRef"), out secretErr))
+                    {
+                        httpStatus = 400;
+                        return ErrorObj(secretErr);
+                    }
                     var connectors = EnsureList(_relational, "connectors");
                     string cid = GetStr(payload, "id");
+                    var clean = (Dictionary<string, object>)CloneJsonValue(payload);
+                    if (string.IsNullOrEmpty(GetStr(clean, "authRef"))) clean["authRef"] = "NONE";
+                    if (!clean.ContainsKey("readGrants")) clean["readGrants"] = new ArrayList(new[] { "connector.read" });
+                    if (!clean.ContainsKey("mutationGrants")) clean["mutationGrants"] = new ArrayList(new[] { "connector.mutate.idempotent" });
                     var ex = FindByKey(connectors, "id", cid);
-                    if (ex != null) { foreach (var kv in payload) ex[kv.Key] = kv.Value; }
-                    else connectors.Add(payload);
-                    AppendAudit(actor, persona, "connector.saved", cid, GetStr(payload, "name"));
+                    if (ex != null) { foreach (var kv in clean) ex[kv.Key] = kv.Value; }
+                    else connectors.Add(clean);
+                    AppendAudit(actor, persona, "connector.saved", cid, GetStr(clean, "name"));
                 }
                 else if (action == "crm.account.upsert")
                 {
@@ -2326,6 +3202,252 @@ namespace OsqLiveNetwork
                     q["zstockStatus"] = ((int)GetNum(cnt, "waitPreserveCount", 0) > 0) ? "FUTURE_KIT_PROTECTED" : "REVIEWED_OK";
                     AppendAudit(actor, persona, "kitting.workflow.executed", qid, "Parent=" + q["parentKitSku"] + "x" + newPQty + ", Unit=" + GetStr(q, "unitNumber") + ", ZSTOCK=" + q["zstockStatus"]);
                 }
+                else if (action == "quote.split_allocate")
+                {
+                    var hc = EnsureHeuristicsConfig();
+                    string qid = GetStr(payload, "quoteId", GetStr(_relational, "selectedQuoteId", "ROF-DEMO-001"));
+                    var q = FindByKey(quotes, "id", qid);
+                    if (q == null) { httpStatus = 404; return ErrorObj("Quote not found: " + qid); }
+                    string tokenHash = Sha256Hex(qid + "|" + GetStr(q, "customer") + "|" + CanonicalSerialize(EnsureList(q, "lines"))).Substring(0, 24);
+                    var evalRes = EvaluateHeuristicsOrder(payload);
+                    var shards = new ArrayList();
+                    int idx = 0;
+                    var byDc = new Dictionary<string, ArrayList>();
+                    foreach (object lObj in EnsureList(evalRes, "lineDecisions"))
+                    {
+                        var ld = lObj as Dictionary<string, object>;
+                        if (ld == null) continue;
+                        string srcDc = GetStr(ld, "spokeDc", GetStr(evalRes, "kittingDc", "GA02"));
+                        if (!byDc.ContainsKey(srcDc)) byDc[srcDc] = new ArrayList();
+                        byDc[srcDc].Add(new Dictionary<string, object> { { "sku", GetStr(ld, "sku") }, { "qty", GetNum(ld, "qty", 1) }, { "mode", GetStr(ld, "decisionCode") } });
+                    }
+                    string kDc = GetStr(evalRes, "kittingDc", "GA02");
+                    foreach (var kv in byDc)
+                    {
+                        var dr = RunWeightedDijkstra(kv.Key, kDc, kv.Value.Count * 5, hc);
+                        shards.Add(new Dictionary<string, object>
+                        {
+                            { "subOrderId", "SO-" + qid + "." + idx }, { "sourceDc", kv.Key }, { "targetDc", kDc },
+                            { "lineCount", kv.Value.Count }, { "lines", kv.Value }, { "dijkstraRoute", dr },
+                            { "consolidationDifferentialUsd", dr["consolidationDifferentialUsd"] },
+                            { "optionalHoldingCostUpchargeUsd", dr["optionalHoldingCostUpchargeUsd"] }
+                        });
+                        idx++;
+                    }
+                    q["quoteTokenHash"] = tokenHash;
+                    q["splitAllocations"] = shards;
+                    AppendAudit(actor, persona, "quote.split_allocate", qid, "Token=" + tokenHash + ", Shards=" + shards.Count);
+                }
+                else if (action == "bom.flatten_modular")
+                {
+                    string qid = GetStr(payload, "quoteId", GetStr(_relational, "selectedQuoteId", "ROF-DEMO-001"));
+                    var q = FindByKey(quotes, "id", qid);
+                    if (q == null) { httpStatus = 404; return ErrorObj("Quote not found: " + qid); }
+                    var evalRes = EvaluateHeuristicsOrder(payload);
+                    var arch = EnsureDict(evalRes, "tx03Tx77Architecture");
+                    var mGroups = EnsureList(arch, "modularBomGroups");
+                    q["modularBomGroups"] = mGroups;
+                    var modStore = EnsureList(_relational, "modularBoms");
+                    modStore.Add(new Dictionary<string, object> { { "quoteId", qid }, { "flattenedAt", UtcNowIso() }, { "groups", mGroups } });
+                    while (modStore.Count > 100) modStore.RemoveAt(0);
+                    AppendAudit(actor, persona, "bom.flatten_modular", qid, "Modules=" + mGroups.Count);
+                }
+                else if (action == "sto.schedule")
+                {
+                    string ordId = GetStr(payload, "orderId", GetStr(payload, "quoteId", "ROF-DEMO-001"));
+                    string stoCode = GetStr(payload, "stoCode", GetStr(payload, "skuSignature", "STO-DEFAULT"));
+                    string rdd = GetStr(payload, "rdd", DateTime.UtcNow.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                    string fromDc = GetStr(payload, "fromDc", "NC34").ToUpperInvariant();
+                    string toDc = GetStr(payload, "toDc", "GA02").ToUpperInvariant();
+                    int sQty = (int)Math.Max(1, GetNum(payload, "qty", 1));
+                    bool supOver = GetBool(payload, "supervisorOverride", false);
+                    var stos = EnsureList(_relational, "scheduledStos");
+                    foreach (object sObj in stos)
+                    {
+                        var st = sObj as Dictionary<string, object>;
+                        if (st != null && GetStr(st, "orderId") == ordId && GetStr(st, "stoCode") == stoCode && GetStr(st, "rdd") == rdd && !supOver)
+                        {
+                            httpStatus = 409;
+                            return ErrorObj("Same-day duplicate STO blocked (409): orderId=" + ordId + ", stoCode=" + stoCode + ", rdd=" + rdd + ". Pass supervisorOverride=true or schedule on a different RDD.");
+                        }
+                    }
+                    string shipId = "IS-" + (1000 + EnsureList(_relational, "rfidShipments").Count + 1);
+                    stos.Add(new Dictionary<string, object> {
+                        { "orderId", ordId }, { "stoCode", stoCode }, { "rdd", rdd }, { "fromDc", fromDc }, { "toDc", toDc },
+                        { "qty", sQty }, { "supervisorOverride", supOver }, { "shipmentId", shipId }, { "createdAt", UtcNowIso() }
+                    });
+                    EnsureList(_relational, "rfidShipments").Add(new Dictionary<string, object> {
+                        { "shipmentId", shipId }, { "shipmentType", "IS" }, { "lineStyle", "dashed" },
+                        { "fromDc", fromDc }, { "toDc", toDc }, { "status", "SCHEDULED" }, { "protocol", "rust-rfid-open-tracker/v1" },
+                        { "tagId", "RUST-RFID-" + shipId.Replace("-", "") }, { "baselineHours", 4.5 }, { "activatedAtUtc", UtcNowIso() }
+                    });
+                    AppendAudit(actor, persona, "sto.scheduled", shipId, ordId + " / " + stoCode + " @ " + rdd);
+                }
+                else if (action == "order.credit_hold_rdd_adjust")
+                {
+                    string qid = GetStr(payload, "quoteId", GetStr(_relational, "selectedQuoteId", "ROF-DEMO-001"));
+                    var q = FindByKey(quotes, "id", qid);
+                    if (q == null) { httpStatus = 404; return ErrorObj("Quote not found: " + qid); }
+                    int shiftD = (int)GetNum(payload, "shiftDays", 3);
+                    int curLead = (int)GetNum(q, "orderToRddDays", 8);
+                    q["orderToRddDays"] = Math.Max(1, curLead + shiftD);
+                    q["creditHoldDays"] = (int)GetNum(payload, "creditHoldDays", 0);
+                    q["creditHoldRddAdjustedAt"] = UtcNowIso();
+                    if (!string.IsNullOrEmpty(GetStr(payload, "newRdd"))) q["adjustedRdd"] = GetStr(payload, "newRdd");
+                    EvaluateHeuristicsOrder(new Dictionary<string, object> { { "quoteId", qid } });
+                    EnsureList(_relational, "sapSignals").Add(new Dictionary<string, object> { { "signalType", "RDD_CREDIT_SHIFT" }, { "targetId", qid }, { "shiftDays", shiftD }, { "status", "DISPATCHED_TO_SAP_BRIDGE" }, { "at", UtcNowIso() } });
+                    AppendAudit(actor, persona, "order.credit_hold_rdd_adjusted", qid, "ShiftDays=" + shiftD + ", NewLeadDays=" + q["orderToRddDays"]);
+                }
+                else if (action == "ifr.auto_po")
+                {
+                    EnsureHeuristicsConfig();
+                    double tgtIfr = GetNum(payload, "targetIfrPct", 98.5);
+                    string reqSku = GetStr(payload, "sku").ToUpperInvariant();
+                    var pos = EnsureList(_relational, "autoReplenishmentPos");
+                    int genCount = 0;
+                    foreach (object iObj in items)
+                    {
+                        var it = iObj as Dictionary<string, object>;
+                        if (it == null) continue;
+                        string sku = GetStr(it, "sku").ToUpperInvariant();
+                        if (!string.IsNullOrEmpty(reqSku) && sku != reqSku) continue;
+                        var fm = EnsureDict(it, "floorQohByDc");
+                        var cm = EnsureDict(it, "committedQtyByDc");
+                        var sm = EnsureDict(it, "storage916QtyByDc");
+                        foreach (var kv in fm)
+                        {
+                            int fq = Convert.ToInt32(kv.Value), cq = (int)GetNum(cm, kv.Key, 0), q916 = (int)GetNum(sm, kv.Key, 0);
+                            int avail = Math.Max(0, fq - cq - q916);
+                            if (avail < 12)
+                            {
+                                pos.Add(new Dictionary<string, object> {
+                                    { "poId", "PO-IFR-" + (pos.Count + 101) }, { "sku", sku }, { "dc", kv.Key },
+                                    { "orderQty", Math.Max(15, 25 - avail) }, { "projectedIfrPct", tgtIfr },
+                                    { "status", "AUTO_GENERATED_OPEN" }, { "createdAt", UtcNowIso() }
+                                });
+                                genCount++;
+                            }
+                        }
+                    }
+                    if (genCount == 0)
+                    {
+                        pos.Add(new Dictionary<string, object> {
+                            { "poId", "PO-IFR-" + (pos.Count + 101) }, { "sku", string.IsNullOrEmpty(reqSku) ? "SKU-M18-DRILL" : reqSku },
+                            { "dc", GetStr(payload, "dc", "GA02") }, { "orderQty", (int)Math.Max(1, GetNum(payload, "qty", 20)) },
+                            { "projectedIfrPct", tgtIfr }, { "status", "AUTO_GENERATED_OPEN" }, { "createdAt", UtcNowIso() }
+                        });
+                    }
+                    AppendAudit(actor, persona, "ifr.auto_po.generated", "IFR", "Count=" + pos.Count + ", TargetIFR=" + tgtIfr);
+                }
+                else if (action == "order.cancel_reconcile")
+                {
+                    string ordId = GetStr(payload, "orderId", GetStr(payload, "quoteId", "ROF-DEMO-001"));
+                    string cSku = GetStr(payload, "sku", "SKU-FAUCET-PRO").ToUpperInvariant();
+                    int redQty = (int)Math.Max(1, GetNum(payload, "reducedQty", 5));
+                    bool arrived = GetBool(payload, "inboundArrivedWithoutReduction", false);
+                    var pos = EnsureList(_relational, "autoReplenishmentPos");
+                    foreach (object pObj in pos)
+                    {
+                        var po = pObj as Dictionary<string, object>;
+                        if (po != null && GetStr(po, "sku").ToUpperInvariant() == cSku) po["status"] = "PO_REDUCTION_REQUIRED";
+                    }
+                    if (arrived)
+                    {
+                        EnsureList(_relational, "receivingQuarantines").Add(new Dictionary<string, object> {
+                            { "quarantineId", "QRN-" + (EnsureList(_relational, "receivingQuarantines").Count + 1) },
+                            { "orderId", ordId }, { "sku", cSku }, { "qty", redQty },
+                            { "status", "RECEIVING_QUARANTINE_RETURN" }, { "quarantineAction", "HOLD_ON_DOCK_FOR_VENDOR_RETURN" },
+                            { "alertRecipients", new[] { "Receiving", "Buyer", "Supervisor" } }, { "createdAt", UtcNowIso() }
+                        });
+                    }
+                    else
+                    {
+                        pos.Add(new Dictionary<string, object> {
+                            { "poId", "PO-RED-" + (pos.Count + 101) }, { "sku", cSku }, { "dc", GetStr(payload, "dc", "TX03") },
+                            { "orderQty", redQty }, { "status", "PO_REDUCTION_REQUIRED" }, { "orderId", ordId }, { "createdAt", UtcNowIso() }
+                        });
+                    }
+                    AppendAudit(actor, persona, "order.cancel_reconciled", ordId, "SKU=" + cSku + ", Quarantine=" + arrived);
+                }
+                else if (action == "rfid.event")
+                {
+                    string shipId = GetStr(payload, "shipmentId", "IS-1001").ToUpperInvariant();
+                    string evType = GetStr(payload, "eventType", "RECEIPT_SCAN").ToUpperInvariant();
+                    string fromDc = GetStr(payload, "fromDc", "NC34").ToUpperInvariant();
+                    string toDc = GetStr(payload, "toDc", "GA02").ToUpperInvariant();
+                    double obsHrs = GetNum(payload, "observedHours", 5.2);
+                    double baseHrs = GetNum(payload, "baselineHours", 4.5);
+                    string sType = shipId.StartsWith("CS-") ? "CS" : "IS";
+                    var rfids = EnsureList(_relational, "rfidShipments");
+                    var rec = FindByKey(rfids, "shipmentId", shipId);
+                    if (rec == null)
+                    {
+                        rec = new Dictionary<string, object> {
+                            { "shipmentId", shipId }, { "shipmentType", sType }, { "lineStyle", sType == "CS" ? "solid" : "dashed" },
+                            { "fromDc", fromDc }, { "toDc", toDc }, { "protocol", "rust-rfid-open-tracker/v1" },
+                            { "tagId", GetStr(payload, "tagId", "RUST-RFID-" + shipId.Replace("-", "")) }, { "baselineHours", baseHrs }
+                        };
+                        rfids.Add(rec);
+                    }
+                    if (evType == "ACTIVATE") { rec["status"] = "ACTIVE_IN_TRANSIT"; rec["activatedAtUtc"] = UtcNowIso(); }
+                    else if (evType == "RECEIPT_SCAN")
+                    {
+                        rec["status"] = "RECEIVED_VERIFIED"; rec["receivedAtUtc"] = UtcNowIso(); rec["elapsedHours"] = obsHrs;
+                        var emaMap = EnsureDict(_relational, "rfidEdgeWeights");
+                        string eKey = fromDc + "->" + toDc;
+                        double prevEma = GetNum(emaMap, eKey, 1.0);
+                        double ratio = Math.Max(0.4, Math.Min(3.0, obsHrs / Math.Max(0.5, baseHrs)));
+                        emaMap[eKey] = Math.Round(0.75 * prevEma + 0.25 * ratio, 4);
+                    }
+                    else { rec["status"] = evType; rec["checkpointAtUtc"] = UtcNowIso(); }
+                    AppendAudit(actor, persona, "rfid.event", shipId, evType + " (" + fromDc + "->" + toDc + ")");
+                }
+                else if (action == "quipu.classify_note")
+                {
+                    string text = GetStr(payload, "noteText");
+                    string low = text.ToLowerInvariant();
+                    string cls = low.Contains("damage") || low.Contains("dent") || low.Contains("door") ? "DAMAGED_DOOR_HOLD"
+                        : (low.Contains("short") || low.Contains("count") || low.Contains("missing") ? "CYCLE_COUNT_VARIANCE"
+                        : (low.Contains("wip") || low.Contains("stage") || low.Contains("hold") ? "WIP_STAGING_PARTIAL" : "STANDARD_PUTAWAY"));
+                    double risk = (cls == "CYCLE_COUNT_VARIANCE" || cls == "DAMAGED_DOOR_HOLD") ? 0.88 : 0.34;
+                    EnsureList(_relational, "quipuNoteClassifications").Add(new Dictionary<string, object> {
+                        { "noteId", "NOTE-" + (EnsureList(_relational, "quipuNoteClassifications").Count + 1) },
+                        { "sourceType", GetStr(payload, "sourceType", "pallet_note") }, { "sku", GetStr(payload, "sku", "SKU-DOOR-36") },
+                        { "dc", GetStr(payload, "dc", "TX03") }, { "noteText", text }, { "classification", cls },
+                        { "wipImpactFlag", cls != "STANDARD_PUTAWAY" }, { "cycleCountRiskScore", risk }, { "classifiedAt", UtcNowIso() }
+                    });
+                    AppendAudit(actor, persona, "quipu.note.classified", cls, text);
+                }
+                else if (action == "stockopoly.slot_lookup")
+                {
+                    string sSku = GetStr(payload, "sku", "SKU-FAUCET-PRO").ToUpperInvariant();
+                    string sDc = GetStr(payload, "dc", "TX03").ToUpperInvariant();
+                    string sapBin = GetStr(payload, "sapLocationCode", sDc + "-BIN-A12-L3");
+                    bool drift = GetBool(payload, "simulateDrift", false);
+                    EnsureList(_relational, "stockopolyBinMappings").Add(new Dictionary<string, object> {
+                        { "sku", sSku }, { "dc", sDc }, { "sapStorageLocation", sapBin },
+                        { "stockopolyCoords", new Dictionary<string, object> { { "x", 12.4 }, { "y", 4.8 }, { "z", 2.1 }, { "aisle", "A12" }, { "bay", "L3" }, { "corners", 4 } } },
+                        { "matchStatus", drift ? "RECONCILE_BIN_DRIFT" : "VERIFIED_BIN_MATCH" }, { "checkedAt", UtcNowIso() }
+                    });
+                    AppendAudit(actor, persona, "stockopoly.slot_lookup", sSku, sDc + " @ " + sapBin);
+                }
+                else if (action == "sap.signal")
+                {
+                    string sigType = GetStr(payload, "signalType", "QUOTE_RESERVE").Trim().ToUpperInvariant();
+                    if (sigType == "RAW_INVENTORY_ADJUST" || sigType.IndexOf("RAW_INVENTORY", StringComparison.OrdinalIgnoreCase) >= 0 || sigType.IndexOf("DIRECT_QOH", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        RecordRestrictedAudit(actor, "DENY", "Blocked forbidden SAP signal: " + sigType, corrId, "");
+                        httpStatus = 403;
+                        return ErrorObj("SAP Policy Violation (403): RAW_INVENTORY_ADJUST is strictly forbidden outside physical SAP EWM/MIGO; use bounded operational signals (PR_ADJUST, PO_ADJUST, QUOTE_RESERVE, PICK_COMPLETE_KNOCKOFF, RDD_CREDIT_SHIFT).");
+                    }
+                    var sigs = EnsureList(_relational, "sapSignals");
+                    sigs.Add(new Dictionary<string, object> {
+                        { "signalId", "SAP-SIG-" + (sigs.Count + 101) }, { "signalType", sigType },
+                        { "targetId", GetStr(payload, "targetId", "ROF-DEMO-001") }, { "dc", GetStr(payload, "dc", "TX03") },
+                        { "sku", GetStr(payload, "sku") }, { "status", "DISPATCHED_TO_SAP_BRIDGE" }, { "dispatchedAt", UtcNowIso() }
+                    });
+                    AppendAudit(actor, persona, "sap.signal.dispatched", sigType, GetStr(payload, "targetId", "ROF-DEMO-001"));
+                }
                 else
                 {
                     httpStatus = 400;
@@ -2335,6 +3457,48 @@ namespace OsqLiveNetwork
                 int rev = (int)GetNum(_relational, "revision", 1) + 1;
                 _relational["revision"] = rev;
                 _relational["updatedAt"] = UtcNowIso();
+
+                receipts = BuildCanonicalObjects(action, actor, payload, corrId, GetStr(body, "causationId"));
+                string taskId = GetStr(receipts, "task_id");
+                var evtDict = EnsureDict(receipts, "event");
+                outboxSeq = _outbox.Count + 1;
+                _outbox.Add(new Dictionary<string, object>
+                {
+                    { "seq", outboxSeq },
+                    { "eventId", GetStr(evtDict, "eventId") },
+                    { "taskId", taskId },
+                    { "correlation_id", GetStr(receipts, "correlation_id") },
+                    { "causation_id", GetStr(receipts, "causation_id") },
+                    { "eventType", "relational." + action },
+                    { "revision", rev },
+                    { "createdAt", UtcNowIso() },
+                    { "actor", actor }
+                });
+                while (_outbox.Count > 1000) _outbox.RemoveAt(0);
+                _tasks[taskId] = receipts;
+                _taskOrder.Add(taskId);
+                while (_taskOrder.Count > 500)
+                {
+                    string oldTid = _taskOrder[0];
+                    _taskOrder.RemoveAt(0);
+                    _tasks.Remove(oldTid);
+                }
+                if (!string.IsNullOrEmpty(idempotencyKey))
+                {
+                    _idempotencyIndex[idempotencyKey] = new Dictionary<string, object>
+                    {
+                        { "idempotencyKey", idempotencyKey },
+                        { "requestHash", reqHash },
+                        { "taskId", taskId },
+                        { "correlationId", GetStr(receipts, "correlation_id") },
+                        { "causationId", GetStr(receipts, "causation_id") },
+                        { "outboxCursor", outboxSeq },
+                        { "taskReceipt", receipts },
+                        { "createdAt", UtcNowIso() }
+                    };
+                }
+                RecordRestrictedAudit(actor, "ALLOW", "Committed " + action + " at rev " + rev, GetStr(receipts, "correlation_id"), taskId);
+
                 AtomicWrite(_relPath, _relational);
                 if (!string.IsNullOrEmpty(_mirrorPath))
                 {
@@ -2342,8 +3506,16 @@ namespace OsqLiveNetwork
                 }
             }
 
-            BroadcastSse("relational." + action);
-            return BuildStateEnvelope();
+            BroadcastSse("relational." + action, outboxSeq);
+            var outEnv = BuildStateEnvelope();
+            outEnv["idempotentReplay"] = false;
+            outEnv["idempotencyKey"] = string.IsNullOrEmpty(idempotencyKey) ? null : idempotencyKey;
+            outEnv["taskId"] = GetStr(receipts, "task_id");
+            outEnv["correlationId"] = GetStr(receipts, "correlation_id");
+            outEnv["causationId"] = GetStr(receipts, "causation_id");
+            outEnv["outboxCursor"] = outboxSeq;
+            outEnv["taskReceipt"] = receipts;
+            return outEnv;
         }
 
         private Dictionary<string, object> UpdateTemp(Dictionary<string, object> body, out int httpStatus)
@@ -2395,6 +3567,10 @@ namespace OsqLiveNetwork
                         conflictEnv["holder"] = existing;
                         return conflictEnv;
                     }
+                    _fencingCounter++;
+                    int fence = _fencingCounter;
+                    _entityMaxFencing[ekey] = fence;
+                    string leaseId = "LEASE-" + fence + "-" + now;
                     var next = new ArrayList();
                     foreach (object obj in locks)
                     {
@@ -2405,6 +3581,8 @@ namespace OsqLiveNetwork
                     {
                         { "entityKey", ekey },
                         { "sessionId", sid },
+                        { "leaseId", leaseId },
+                        { "fencingToken", fence },
                         { "userId", GetStr(payload, "userId", "User") },
                         { "persona", GetStr(payload, "persona", "RSR / Seller") },
                         { "action", GetStr(payload, "lockAction", "Editing") },
@@ -2457,6 +3635,9 @@ namespace OsqLiveNetwork
                 }
                 else if (action == "chat.post")
                 {
+                    string refId = GetStr(payload, "refId", "ROF-DEMO-001");
+                    string chType = refId.StartsWith("IS-", StringComparison.OrdinalIgnoreCase) ? "shipment_is"
+                        : (refId.StartsWith("CS-", StringComparison.OrdinalIgnoreCase) ? "shipment_cs" : "quote");
                     var feed = EnsureList(_temp, "liveChatFeed");
                     feed.Add(new Dictionary<string, object>
                     {
@@ -2464,7 +3645,8 @@ namespace OsqLiveNetwork
                         { "time", UtcNowIso() },
                         { "author", GetStr(payload, "author", "User") },
                         { "persona", GetStr(payload, "persona", "RSR / Seller") },
-                        { "refId", GetStr(payload, "refId", "ROF-DEMO-001") },
+                        { "refId", refId },
+                        { "channelType", chType },
                         { "mentions", payload.ContainsKey("mentions") ? payload["mentions"] : new ArrayList() },
                         { "text", GetStr(payload, "text") }
                     });
@@ -2491,6 +3673,374 @@ namespace OsqLiveNetwork
             return new Dictionary<string, object> { { "ok", false }, { "error", message } };
         }
 
+        private Dictionary<string, object> GetTasks(string taskId, out int httpStatus)
+        {
+            httpStatus = 200;
+            lock (_stateLock)
+            {
+                if (!string.IsNullOrEmpty(taskId))
+                {
+                    Dictionary<string, object> rec;
+                    if (!_tasks.TryGetValue(taskId, out rec)) { httpStatus = 404; return ErrorObj("Task not found: " + taskId); }
+                    return new Dictionary<string, object> { { "ok", true }, { "taskReceipt", rec } };
+                }
+                var list = new ArrayList();
+                for (int i = _taskOrder.Count - 1; i >= 0; i--)
+                {
+                    Dictionary<string, object> rec;
+                    if (_tasks.TryGetValue(_taskOrder[i], out rec)) list.Add(rec);
+                }
+                return new Dictionary<string, object> { { "ok", true }, { "tasks", list } };
+            }
+        }
+
+        private Dictionary<string, object> GetRegistrations()
+        {
+            lock (_stateLock)
+            {
+                long nowEpoch = NowEpoch();
+                var list = new ArrayList();
+                foreach (var reg in _registrations.Values)
+                {
+                    long expEpoch = (long)GetNum(reg, "leaseExpiresEpoch", 0);
+                    if (GetStr(reg, "status") == "ACTIVE" && expEpoch < nowEpoch)
+                    {
+                        reg["status"] = "EXPIRED"; reg["routable"] = false; reg["reason"] = "Registration lease expired";
+                    }
+                    list.Add(reg);
+                }
+                return new Dictionary<string, object> { { "ok", true }, { "homeNodeId", HomeNodeId }, { "registrations", list } };
+            }
+        }
+
+        private Dictionary<string, object> GetRestrictedAudit()
+        {
+            lock (_stateLock)
+            {
+                return new Dictionary<string, object> { { "ok", true }, { "policyVersion", PolicyVersion }, { "audit", new ArrayList(_restrictedAudit) } };
+            }
+        }
+
+        private Dictionary<string, object> RegisterHolon(Dictionary<string, object> body, out int httpStatus)
+        {
+            httpStatus = 200;
+            string hid = GetStr(body, "holonId").Trim();
+            string ver = GetStr(body, "version").Trim();
+            string artHash = GetStr(body, "artifactHash").Trim();
+            string expDigest = GetStr(body, "expectedDigest").Trim();
+            var caps = EnsureList(body, "capabilities");
+            bool ready = GetBool(body, "readinessOk", true);
+            string sig = GetStr(body, "signature", "signed-manifest-sha256").Trim();
+            int ttl = Math.Max(30, (int)GetNum(body, "leaseTtlSeconds", 300));
+            lock (_stateLock)
+            {
+                if (string.IsNullOrEmpty(hid) || string.IsNullOrEmpty(ver) || caps.Count == 0 || string.IsNullOrEmpty(sig))
+                {
+                    string reason = "Invalid manifest: holonId, version, capabilities, and signature are required.";
+                    RecordRestrictedAudit(string.IsNullOrEmpty(hid) ? "unknown" : hid, "DENY", reason, "", "");
+                    httpStatus = 400; return ErrorObj(reason);
+                }
+                if (!string.IsNullOrEmpty(expDigest) && !string.Equals(artHash, expDigest, StringComparison.OrdinalIgnoreCase))
+                {
+                    string reason = "Manifest artifact digest mismatch: expected " + expDigest + ", got " + artHash + ".";
+                    _registrations[hid] = new Dictionary<string, object> { { "registrationId", "REG-REJ-" + NowEpoch() }, { "holonId", hid }, { "status", "REJECTED" }, { "routable", false }, { "reason", reason }, { "registeredAt", UtcNowIso() } };
+                    RecordRestrictedAudit(hid, "DENY", reason, "", "");
+                    httpStatus = 400; return ErrorObj(reason);
+                }
+                if (!ready)
+                {
+                    var pend = new Dictionary<string, object> { { "registrationId", "REG-PEND-" + NowEpoch() }, { "holonId", hid }, { "version", ver }, { "status", "PENDING" }, { "routable", false }, { "reason", "Health readiness probe failed; no routable capability." }, { "registeredAt", UtcNowIso() } };
+                    _registrations[hid] = pend; RecordRestrictedAudit(hid, "HOLD", GetStr(pend, "reason"), "", "");
+                    return new Dictionary<string, object> { { "ok", true }, { "registration", pend } };
+                }
+                long nowEpoch = NowEpoch();
+                string leaseExp = DateTime.UtcNow.AddSeconds(ttl).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+                var grants = EnsureList(body, "requestedGrants");
+                if (grants.Count == 0) grants = new ArrayList(new[] { "crm.read", "crm.write", "cpq.write", "osq.read", "osq.write" });
+                var rec = new Dictionary<string, object>
+                {
+                    { "registrationId", "REG-" + hid.ToUpperInvariant() + "-" + (nowEpoch % 100000) },
+                    { "holonId", hid }, { "instanceId", GetStr(body, "instanceId", hid + "-node-a-01") }, { "homeNodeId", HomeNodeId },
+                    { "version", ver }, { "status", "ACTIVE" }, { "routable", true }, { "capabilities", caps }, { "grantedScopes", grants },
+                    { "healthEndpoint", GetStr(body, "healthEndpoint", "/health") },
+                    { "artifactHash", string.IsNullOrEmpty(artHash) ? CanonicalHash(new Dictionary<string, object> { { "holonId", hid }, { "version", ver } }) : artHash },
+                    { "registeredAt", UtcNowIso() }, { "leaseExpiresAt", leaseExp }, { "leaseExpiresEpoch", nowEpoch + ttl },
+                    { "reason", "Verified identity, signature, schema, digest & readiness" }
+                };
+                _registrations[hid] = rec; RecordRestrictedAudit(hid, "ALLOW", "Registered ACTIVE lease until " + leaseExp, "", "");
+                return new Dictionary<string, object> { { "ok", true }, { "registration", rec } };
+            }
+        }
+
+        private Dictionary<string, object> RenewRegistration(Dictionary<string, object> body, out int httpStatus)
+        {
+            httpStatus = 200;
+            string hid = GetStr(body, "holonId", "x_osq").Trim();
+            int ttl = Math.Max(30, (int)GetNum(body, "leaseTtlSeconds", 300));
+            lock (_stateLock)
+            {
+                Dictionary<string, object> rec;
+                if (!_registrations.TryGetValue(hid, out rec)) { httpStatus = 404; return ErrorObj("Registration not found for " + hid); }
+                if (GetStr(rec, "status") == "REVOKED") { httpStatus = 400; return ErrorObj("Cannot renew revoked registration for " + hid + "; re-register manifest."); }
+                if (!GetBool(body, "healthOk", true))
+                {
+                    rec["status"] = "UNHEALTHY"; rec["routable"] = false; rec["reason"] = "Health check failed during lease renewal";
+                    _meshState["advertisedWithdrawnCount"] = (int)GetNum(_meshState, "advertisedWithdrawnCount", 0) + 1;
+                    RecordRestrictedAudit(hid, "DENY", GetStr(rec, "reason"), "", "");
+                    return new Dictionary<string, object> { { "ok", false }, { "registration", rec } };
+                }
+                long nowEpoch = NowEpoch();
+                string leaseExp = DateTime.UtcNow.AddSeconds(ttl).ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+                rec["status"] = "ACTIVE"; rec["routable"] = true; rec["leaseExpiresAt"] = leaseExp; rec["leaseExpiresEpoch"] = nowEpoch + ttl;
+                rec["reason"] = "Lease renewed after health & grant recheck";
+                RecordRestrictedAudit(hid, "ALLOW", "Renewed lease until " + leaseExp, "", "");
+                return new Dictionary<string, object> { { "ok", true }, { "registration", rec } };
+            }
+        }
+
+        private Dictionary<string, object> RevokeRegistration(Dictionary<string, object> body, out int httpStatus)
+        {
+            httpStatus = 200;
+            string hid = GetStr(body, "holonId", "x_osq").Trim();
+            string reason = GetStr(body, "reason", "Operator revoked capability route").Trim();
+            string newStatus = reason.Equals("expired", StringComparison.OrdinalIgnoreCase) ? "EXPIRED" : "REVOKED";
+            lock (_stateLock)
+            {
+                Dictionary<string, object> rec;
+                if (!_registrations.TryGetValue(hid, out rec)) { httpStatus = 404; return ErrorObj("Registration not found for " + hid); }
+                rec["status"] = newStatus; rec["routable"] = false; rec["reason"] = reason; rec["revokedAt"] = UtcNowIso();
+                _meshState["advertisedWithdrawnCount"] = (int)GetNum(_meshState, "advertisedWithdrawnCount", 0) + 1;
+                RecordRestrictedAudit(hid, "DENY", "Registration " + newStatus + ": " + reason, "", "");
+                return new Dictionary<string, object> { { "ok", true }, { "withdrawnFromMesh", true }, { "registration", rec } };
+            }
+        }
+
+        private Dictionary<string, object> VerifyMarketplaceArtifact(Dictionary<string, object> body, out int httpStatus)
+        {
+            httpStatus = 200;
+            var trust = body.ContainsKey("trustEnvelope") && body["trustEnvelope"] is Dictionary<string, object> ? (Dictionary<string, object>)body["trustEnvelope"] : body;
+            string publisher = GetStr(trust, "publisher").Trim();
+            string scope = GetStr(trust, "scope").Trim();
+            string audience = GetStr(trust, "audience").Trim();
+            string sig = GetStr(trust, "signature").Trim();
+            string replayId = GetStr(trust, "replayId").Trim();
+            string signedDigest = GetStr(trust, "signedDigest").Trim().ToLowerInvariant();
+            string expiresAt = GetStr(trust, "expiresAt").Trim();
+            bool revoked = GetBool(trust, "revoked", false);
+            var artifact = body.ContainsKey("artifact") && body["artifact"] is Dictionary<string, object> ? (Dictionary<string, object>)body["artifact"] : (body.ContainsKey("payload") && body["payload"] is Dictionary<string, object> ? (Dictionary<string, object>)body["payload"] : new Dictionary<string, object>());
+
+            lock (_stateLock)
+            {
+                if (string.IsNullOrEmpty(publisher) || string.IsNullOrEmpty(scope) || string.IsNullOrEmpty(audience) || string.IsNullOrEmpty(sig) || string.IsNullOrEmpty(replayId))
+                { httpStatus = 400; return ErrorObj("Marketplace Trust Gate Blocked: publisher, scope, audience, signature, and replayId are required."); }
+                if (revoked) { httpStatus = 403; return ErrorObj("Marketplace Trust Gate Blocked: artifact publisher/credential is revoked."); }
+                DateTime expDt;
+                if (!TryParseUtcIso(expiresAt, out expDt) || expDt <= DateTime.UtcNow) { httpStatus = 400; return ErrorObj("Marketplace Trust Gate Blocked: artifact envelope is missing or expired."); }
+                if (_marketplaceReplays.Contains(replayId)) { httpStatus = 409; var conf = ErrorObj("Marketplace Trust Gate Conflict: replayId '" + replayId + "' was already consumed."); conf["conflict"] = true; return conf; }
+                string computedDigest = CanonicalHash(artifact);
+                if (!string.Equals(signedDigest, computedDigest, StringComparison.OrdinalIgnoreCase))
+                { RecordRestrictedAudit(publisher, "DENY", "Marketplace digest mismatch for replayId=" + replayId, "", ""); httpStatus = 400; return ErrorObj("Marketplace Trust Gate Blocked: byte digest mismatch (expected " + signedDigest + ", computed " + computedDigest + ")."); }
+                _marketplaceReplays.Add(replayId);
+                string repShort = replayId.Length > 8 ? replayId.Substring(0, 8) : replayId;
+                var shard = new Dictionary<string, object>
+                {
+                    { "asset_id", GetStr(artifact, "asset_id", "osq-verified-" + NowEpoch()) },
+                    { "token_id", GetStr(artifact, "token_id", "tok-" + scope + "-" + repShort) },
+                    { "axis", GetStr(artifact, "axis", "entirety") },
+                    { "title", GetStr(artifact, "title", "Verified GARD Artifact Exchange Shard") },
+                    { "marketplace_scope", scope }, { "supply_chain_domain", GetStr(artifact, "domain", "forecasting") },
+                    { "sku_ref", GetStr(artifact, "sku_ref", "SKU-HVAC-3001") }, { "batch_id", GetStr(artifact, "batch_id", "BATCH-VERIFIED") },
+                    { "available_shards", (int)GetNum(artifact, "shard_count", 250) }, { "current_shard_price", GetNum(artifact, "shard_price", 12.5) },
+                    { "protocol", "gard-shard/v2" }, { "publisher", publisher }, { "audience", audience },
+                    { "replayId", replayId }, { "envelope_digest", computedDigest }, { "grantScope", "gard.artifact.exchange" }
+                };
+                EnsureList(_relational, "marketplaceShards").Insert(0, shard);
+                AppendAudit(publisher, "GARD Trust Gate", "marketplace.artifact.verified", GetStr(shard, "asset_id"), "Scope=" + scope + ", digest=" + computedDigest.Substring(0, 12));
+                _relational["revision"] = (int)GetNum(_relational, "revision", 1) + 1;
+                _relational["updatedAt"] = UtcNowIso();
+                AtomicWrite(_relPath, _relational);
+                if (!string.IsNullOrEmpty(_mirrorPath)) { try { AtomicWrite(_mirrorPath, _relational); } catch {} }
+                RecordRestrictedAudit(publisher, "ALLOW", "Verified GARD artifact exchange " + GetStr(shard, "asset_id"), "", "");
+                BroadcastSse("marketplace.verified");
+                return new Dictionary<string, object> { { "ok", true }, { "verified", true }, { "grantScope", "gard.artifact.exchange" }, { "computedDigest", computedDigest }, { "shard", shard }, { "state", BuildStateEnvelope() } };
+            }
+        }
+
+        private Dictionary<string, object> ExecuteConnector(Dictionary<string, object> body, out int httpStatus)
+        {
+            httpStatus = 200;
+            string cid = GetStr(body, "connectorId").Trim();
+            string mode = GetStr(body, "mode", "read").Trim().ToLowerInvariant();
+            string provKey = GetStr(body, "providerIdempotencyKey").Trim();
+            bool unknownOutcome = GetBool(body, "simulateUnknownOutcome", false);
+            bool reconcile = GetBool(body, "reconcileBeforeRetry", false);
+            lock (_stateLock)
+            {
+                string routeErr;
+                if (!CheckActiveRoute("x_osq", out routeErr)) { httpStatus = 503; return ErrorObj(routeErr); }
+                var conn = FindByKey(EnsureList(_relational, "connectors"), "id", cid);
+                if (conn == null) { httpStatus = 404; return ErrorObj("Connector not found: " + cid); }
+                if (mode == "mutation")
+                {
+                    if (string.IsNullOrEmpty(provKey)) { httpStatus = 400; return ErrorObj("ERP Adapter Blocked: mutation mode requires providerIdempotencyKey."); }
+                    Dictionary<string, object> prev;
+                    if (_connectorOutcomes.TryGetValue(provKey, out prev) && GetStr(prev, "outcome") == "UNKNOWN_OUTCOME_HOLD" && !reconcile)
+                    { httpStatus = 202; return new Dictionary<string, object> { { "ok", false }, { "status", "HOLD" }, { "outcome", "UNKNOWN_OUTCOME_HOLD" }, { "reason", "Previous external mutation had unknown outcome; reconcileBeforeRetry=true required before retry." }, { "providerIdempotencyKey", provKey } }; }
+                    if (unknownOutcome && !reconcile)
+                    {
+                        _connectorOutcomes[provKey] = new Dictionary<string, object> { { "outcome", "UNKNOWN_OUTCOME_HOLD" }, { "time", UtcNowIso() } };
+                        RecordRestrictedAudit(cid, "HOLD", "Unknown external outcome on key=" + provKey, "", "");
+                        httpStatus = 202; return new Dictionary<string, object> { { "ok", false }, { "status", "HOLD" }, { "outcome", "UNKNOWN_OUTCOME_HOLD" }, { "reason", "External ERP call timed out with unknown outcome; held safely without blind retry." }, { "providerIdempotencyKey", provKey } };
+                    }
+                    _connectorOutcomes[provKey] = new Dictionary<string, object> { { "outcome", "KNOWN_RESULT" }, { "time", UtcNowIso() } };
+                    RecordRestrictedAudit(cid, "ALLOW", "Idempotent fulfillment mutation succeeded key=" + provKey, "", "");
+                    return new Dictionary<string, object> { { "ok", true }, { "status", "COMPLETED" }, { "outcome", "KNOWN_RESULT" }, { "grantScope", "connector.fulfillment.execute" }, { "providerIdempotencyKey", provKey } };
+                }
+                RecordRestrictedAudit(cid, "ALLOW", "Connector read executed on " + cid, "", "");
+                return new Dictionary<string, object> { { "ok", true }, { "status", "COMPLETED" }, { "outcome", "KNOWN_RESULT" }, { "grantScope", "erp.connector.read" }, { "connector", conn } };
+            }
+        }
+
+        private Dictionary<string, object> QueryAnalyticsReadonly(string domain)
+        {
+            lock (_stateLock)
+            {
+                var snap = _immutableSnapshots.Count > 0 ? _immutableSnapshots[_immutableSnapshots.Count - 1] : ExportWatermarkSnapshot("system", "query");
+                double activePipe = 0.0;
+                foreach (object oObj in EnsureList(_relational, "opportunities"))
+                {
+                    var o = oObj as Dictionary<string, object>;
+                    if (o == null) continue;
+                    string cond = GetStr(o, "opportunityCondition");
+                    string st = GetStr(o, "stage");
+                    if (cond != "Pro Forma" && cond != "MOG" && st != "Closed Lost") activePipe += GetNum(o, "estimatedAmount", 0.0);
+                }
+                var quotes = EnsureList(_relational, "quotes");
+                double mSum = 0.0;
+                foreach (object qObj in quotes) { var q = qObj as Dictionary<string, object>; if (q != null) mSum += GetNum(q, "approvedMarginPct", 0.0); }
+                double avgMargin = quotes.Count > 0 ? Math.Round(mSum / quotes.Count, 2) : 0.0;
+                var fb = EnsureDict(_relational, "forecastBatch");
+                var eb = EnsureDict(fb, "emergencyBrake");
+                return new Dictionary<string, object>
+                {
+                    { "ok", true }, { "engine", "duckdb-readonly-projection" }, { "readOnly", true }, { "domain", domain },
+                    { "watermarkRevision", snap["watermarkRevision"] }, { "contentHash", snap["contentHash"] },
+                    { "metrics", new Dictionary<string, object> {
+                        { "activePipelineUsd", Math.Round(activePipe, 2) }, { "avgQuoteMarginPct", avgMargin },
+                        { "byPublishedUnits", GetNum(fb, "byPublishedUnits", 0.0) }, { "emergencyBrakeStatus", GetStr(eb, "status", "HELD") }
+                    }}
+                };
+            }
+        }
+
+        private Dictionary<string, object> MeshHello(Dictionary<string, object> body)
+        {
+            string peerId = GetStr(body, "nodeId", PeerNodeId).Trim();
+            string proto = GetStr(body, "protocolVersion", "holon-mesh/2.3").Trim();
+            lock (_stateLock)
+            {
+                var binding = new Dictionary<string, object> { { "peerNodeId", peerId }, { "homeNodeId", HomeNodeId }, { "protocolVersion", proto }, { "mtlsVerified", GetBool(body, "mtlsVerified", true) }, { "boundAt", UtcNowIso() } };
+                EnsureDict(_meshState, "peerBindings")[peerId] = binding;
+                RecordRestrictedAudit(peerId, "ALLOW", "MESH HELLO_ACK bound peer " + peerId, "", "");
+                var res = new Dictionary<string, object> { { "ok", true }, { "messageType", "HELLO_ACK" } };
+                foreach (var kv in binding) res[kv.Key] = kv.Value;
+                return res;
+            }
+        }
+
+        private Dictionary<string, object> MeshAdvertise()
+        {
+            lock (_stateLock)
+            {
+                long nowEpoch = NowEpoch();
+                var activeHolons = new ArrayList();
+                int capCount = 0;
+                foreach (var kv in _registrations)
+                {
+                    var reg = kv.Value;
+                    if (GetStr(reg, "status") == "ACTIVE" && GetBool(reg, "routable", false) && (long)GetNum(reg, "leaseExpiresEpoch", 0) >= nowEpoch)
+                    {
+                        var caps = EnsureList(reg, "capabilities");
+                        capCount += caps.Count;
+                        activeHolons.Add(new Dictionary<string, object> { { "holonId", kv.Key }, { "version", GetStr(reg, "version") }, { "capabilities", caps }, { "grantedScopes", EnsureList(reg, "grantedScopes") }, { "leaseExpiresAt", GetStr(reg, "leaseExpiresAt") } });
+                    }
+                }
+                var snap = _immutableSnapshots.Count > 0 ? _immutableSnapshots[_immutableSnapshots.Count - 1] : ExportWatermarkSnapshot("system", "advertise");
+                return new Dictionary<string, object>
+                {
+                    { "ok", true }, { "messageType", "ADVERTISE_ACK" }, { "nodeId", HomeNodeId },
+                    { "protocolVersion", "holon-mesh/2.3" }, { "activeCapabilitiesCount", capCount },
+                    { "activeHolons", activeHolons },
+                    { "datasetWatermark", new Dictionary<string, object> { { "revision", snap["watermarkRevision"] }, { "contentHash", snap["contentHash"] } } },
+                    { "withdrawnCount", (int)GetNum(_meshState, "advertisedWithdrawnCount", 0) }
+                };
+            }
+        }
+
+        private Dictionary<string, object> MeshExchange(Dictionary<string, object> body)
+        {
+            string envId = GetStr(body, "envelopeId", "env-" + NowEpoch()).Trim();
+            string kind = GetStr(body, "kind", "Event").Trim();
+            string sender = GetStr(body, "senderNodeId", PeerNodeId).Trim();
+            var payload = body.ContainsKey("payload") && body["payload"] is Dictionary<string, object> ? (Dictionary<string, object>)body["payload"] : new Dictionary<string, object>();
+            lock (_stateLock)
+            {
+                var seen = EnsureList(_meshState, "seenEnvelopeIds");
+                foreach (object s in seen) { if (string.Equals(Convert.ToString(s), envId, StringComparison.OrdinalIgnoreCase)) return new Dictionary<string, object> { { "ok", true }, { "messageType", "EXCHANGE_ACK" }, { "duplicate", true }, { "envelopeId", envId }, { "persisted", true } }; }
+                seen.Add(envId);
+                var inbox = EnsureList(_meshState, "peerInbox");
+                int seq = inbox.Count + 1;
+                inbox.Add(new Dictionary<string, object> { { "seq", seq }, { "envelopeId", envId }, { "kind", kind }, { "senderNodeId", sender }, { "receivedAt", UtcNowIso() }, { "payload", payload } });
+                RecordRestrictedAudit(sender, "ALLOW", "MESH durable peerInbox persist before ACK (" + envId + ")", "", "");
+                return new Dictionary<string, object> { { "ok", true }, { "messageType", "EXCHANGE_ACK" }, { "duplicate", false }, { "envelopeId", envId }, { "seqCursor", seq }, { "persistedBeforeAck", true } };
+            }
+        }
+
+        private Dictionary<string, object> MeshSnapshotPull()
+        {
+            lock (_stateLock)
+            {
+                var snap = ExportWatermarkSnapshot("mesh-peer", "snapshot-pull");
+                return new Dictionary<string, object> { { "ok", true }, { "nodeId", HomeNodeId }, { "watermarkRevision", snap["watermarkRevision"] }, { "contentHash", snap["contentHash"] }, { "snapshot", snap }, { "outboxCursor", _outbox.Count } };
+            }
+        }
+
+        private Dictionary<string, object> MeshPeerWrite(Dictionary<string, object> body, out int httpStatus)
+        {
+            httpStatus = 200;
+            string ownerNode = GetStr(body, "ownerNode", HomeNodeId).Trim();
+            bool homeReachable = GetBool(body, "homeNodeReachable", true);
+            string action = GetStr(body, "action", "crm.account.upsert").Trim();
+            string actor = GetStr(body, "actor", "PeerUser").Trim();
+            var payload = body.ContainsKey("payload") && body["payload"] is Dictionary<string, object> ? (Dictionary<string, object>)body["payload"] : new Dictionary<string, object>();
+            lock (_stateLock)
+            {
+                var nodeB = EnsureDict(_meshState, "nodeB");
+                if (ownerNode == PeerNodeId)
+                {
+                    var localOwned = EnsureDict(nodeB, "localOwnedState");
+                    string key = GetStr(payload, "key", "local-" + NowEpoch());
+                    localOwned[key] = new Dictionary<string, object> { { "value", payload }, { "updatedAt", UtcNowIso() }, { "actor", actor } };
+                    return new Dictionary<string, object> { { "ok", true }, { "committedLocally", true }, { "ownerNode", PeerNodeId }, { "selfPromotedToOwner", false }, { "nodeBState", localOwned[key] } };
+                }
+                if (!homeReachable)
+                {
+                    var pq = EnsureList(nodeB, "pendingHomeNodeQueue");
+                    var pendRec = new Dictionary<string, object> { { "pendingId", "PEND-NODEB-" + (pq.Count + 1) }, { "ownerNode", ownerNode }, { "action", action }, { "payload", payload }, { "actor", actor }, { "status", "PENDING_HOME_NODE" }, { "queuedAt", UtcNowIso() } };
+                    pq.Add(pendRec);
+                    RecordRestrictedAudit(PeerNodeId, "HOLD", "Node A unreachable; Node B queued " + pendRec["pendingId"] + " without self-promoting", "", "");
+                    httpStatus = 202;
+                    return new Dictionary<string, object> { { "ok", true }, { "accepted", true }, { "status", "PENDING_HOME_NODE" }, { "pendingHomeNode", true }, { "selfPromotedToOwner", false }, { "committedLocally", false }, { "pendingRecord", pendRec } };
+                }
+            }
+            var fwdBody = new Dictionary<string, object> { { "action", action }, { "actor", actor }, { "persona", "Federated Peer" }, { "payload", payload } };
+            if (!string.IsNullOrEmpty(GetStr(body, "idempotencyKey"))) fwdBody["idempotencyKey"] = GetStr(body, "idempotencyKey");
+            var res = MutateRelational(fwdBody, out httpStatus);
+            res["forwardedToHomeNode"] = true; res["selfPromotedToOwner"] = false;
+            if (httpStatus == 200) res["status"] = "COMMITTED_ON_HOME_NODE";
+            return res;
+        }
+
         public void Run()
         {
             var listener = new TcpListener(IPAddress.Parse(_host), _port);
@@ -2513,6 +4063,23 @@ namespace OsqLiveNetwork
                 TcpClient client = listener.AcceptTcpClient();
                 ThreadPool.QueueUserWorkItem(_ => HandleClient(client));
             }
+        }
+
+        private static string GetQueryParam(string queryString, string key)
+        {
+            if (string.IsNullOrEmpty(queryString)) return "";
+            string[] parts = queryString.Split('&');
+            foreach (string part in parts)
+            {
+                int eq = part.IndexOf('=');
+                if (eq > 0)
+                {
+                    string k = Uri.UnescapeDataString(part.Substring(0, eq));
+                    if (string.Equals(k, key, StringComparison.OrdinalIgnoreCase))
+                        return Uri.UnescapeDataString(part.Substring(eq + 1));
+                }
+            }
+            return "";
         }
 
         private void HandleClient(TcpClient client)
@@ -2547,10 +4114,17 @@ namespace OsqLiveNetwork
                 string[] reqLine = lines[0].Split(' ');
                 if (reqLine.Length < 2) return;
                 string method = reqLine[0].ToUpperInvariant();
-                string rawPath = reqLine[1].Split('?')[0].TrimEnd('/');
+                string fullUrl = reqLine[1];
+                int qPos = fullUrl.IndexOf('?');
+                string rawPath = (qPos >= 0 ? fullUrl.Substring(0, qPos) : fullUrl).TrimEnd('/');
+                string queryString = qPos >= 0 ? fullUrl.Substring(qPos + 1) : "";
                 if (string.IsNullOrEmpty(rawPath)) rawPath = "/";
 
                 int contentLength = 0;
+                string hdrIdempotencyKey = "";
+                string hdrPrefer = "";
+                string hdrSessionId = "";
+                string hdrLastEventId = "";
                 for (int i = 1; i < lines.Length; i++)
                 {
                     int colon = lines[i].IndexOf(':');
@@ -2559,9 +4133,15 @@ namespace OsqLiveNetwork
                         string hName = lines[i].Substring(0, colon).Trim();
                         string hVal = lines[i].Substring(colon + 1).Trim();
                         if (hName.Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
-                        {
                             int.TryParse(hVal, out contentLength);
-                        }
+                        else if (hName.Equals("Idempotency-Key", StringComparison.OrdinalIgnoreCase))
+                            hdrIdempotencyKey = hVal;
+                        else if (hName.Equals("Prefer", StringComparison.OrdinalIgnoreCase))
+                            hdrPrefer = hVal;
+                        else if (hName.Equals("X-Session-Id", StringComparison.OrdinalIgnoreCase))
+                            hdrSessionId = hVal;
+                        else if (hName.Equals("Last-Event-ID", StringComparison.OrdinalIgnoreCase))
+                            hdrLastEventId = hVal;
                     }
                 }
 
@@ -2619,22 +4199,86 @@ namespace OsqLiveNetwork
                         WriteJson(stream, 200, new Dictionary<string, object>
                         {
                             { "status", "ok" },
-                            { "service", "osq-forecast-engine" },
+                            { "liveRuntime", "HolonHubLive" },
+                            { "holonVersion", "2.4.0" },
+                            { "service", "holonhub-live-engine" },
+                            { "snowflakeRole", "analytical-export-only" },
+                            { "virtualWarehousesAllowed", false },
+                            { "homeNodeId", HomeNodeId },
                             { "port", _port },
                             { "revision", st["revision"] },
                             { "tempRevision", st["tempRevision"] },
+                            { "outboxCursor", st["outboxCursor"] },
                             { "sseClients", sseCount },
                             { "activeSessions", EnsureList((Dictionary<string, object>)st["temp"], "activeSessions").Count }
                         });
                     }
+                    else if (rawPath == "/api/v1/osq/inventory/time-phased")
+                    {
+                        WriteJson(stream, 200, GetTimePhasedInventory(GetQueryParam(queryString, "dc"), GetQueryParam(queryString, "sku")));
+                    }
+                    else if (rawPath == "/api/v1/osq/marketplace/inventory")
+                    {
+                        int qNeed;
+                        if (!int.TryParse(GetQueryParam(queryString, "qty"), out qNeed)) qNeed = 10;
+                        bool incVirt = string.Equals(GetQueryParam(queryString, "includeVirtual"), "true", StringComparison.OrdinalIgnoreCase);
+                        int mkStatus;
+                        var mkRes = GetUnifiedMarketplaceInventory(GetQueryParam(queryString, "targetDc"), GetQueryParam(queryString, "sku"), qNeed, incVirt, out mkStatus);
+                        WriteJson(stream, mkStatus, mkRes);
+                    }
+                    else if (rawPath == "/api/v1/osq/logistics/nodal-map")
+                    {
+                        WriteJson(stream, 200, GetNodalLogisticsMap());
+                    }
                     else if (rawPath == "/api/v1/osq/state")
                     {
-                        WriteJson(stream, 200, BuildStateEnvelope());
+                        string scStr = GetQueryParam(queryString, "sinceCursor");
+                        int scVal;
+                        int? sc = (!string.IsNullOrEmpty(scStr) && int.TryParse(scStr, out scVal)) ? (int?)scVal : null;
+                        WriteJson(stream, 200, BuildStateEnvelope(sc));
+                    }
+                    else if (rawPath == "/api/v1/osq/tasks")
+                    {
+                        int tStatus;
+                        WriteJson(stream, 200, GetTasks("", out tStatus));
+                    }
+                    else if (rawPath.StartsWith("/api/v1/osq/tasks/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string tid = rawPath.Substring("/api/v1/osq/tasks/".Length);
+                        int tStatus;
+                        var tRes = GetTasks(tid, out tStatus);
+                        WriteJson(stream, tStatus, tRes);
+                    }
+                    else if (rawPath == "/api/v1/hubcore/registrations")
+                    {
+                        WriteJson(stream, 200, GetRegistrations());
+                    }
+                    else if (rawPath == "/api/v1/hubcore/audit")
+                    {
+                        WriteJson(stream, 200, GetRestrictedAudit());
+                    }
+                    else if (rawPath == "/api/v1/osq/analytics/query")
+                    {
+                        string dom = GetQueryParam(queryString, "domain");
+                        WriteJson(stream, 200, QueryAnalyticsReadonly(string.IsNullOrEmpty(dom) ? "summary" : dom));
+                    }
+                    else if (rawPath == "/api/v1/mesh/advertise" || rawPath == "/api/v1/mesh/status")
+                    {
+                        WriteJson(stream, 200, MeshAdvertise());
+                    }
+                    else if (rawPath == "/api/v1/mesh/snapshot-pull")
+                    {
+                        WriteJson(stream, 200, MeshSnapshotPull());
                     }
                     else if (rawPath == "/api/v1/osq/stream")
                     {
                         keepOpenForSse = true;
                         client.SendTimeout = 0;
+                        string scStr = GetQueryParam(queryString, "sinceCursor");
+                        if (string.IsNullOrEmpty(scStr)) scStr = hdrLastEventId;
+                        int scVal;
+                        int? sc = (!string.IsNullOrEmpty(scStr) && int.TryParse(scStr, out scVal)) ? (int?)scVal : null;
+
                         string sseHeaders =
                             "HTTP/1.1 200 OK\r\n" +
                             "Content-Type: text/event-stream; charset=utf-8\r\n" +
@@ -2644,12 +4288,15 @@ namespace OsqLiveNetwork
                         byte[] hb = Encoding.UTF8.GetBytes(sseHeaders);
                         stream.Write(hb, 0, hb.Length);
 
+                        var initState = BuildStateEnvelope(sc);
+                        int cur = (int)GetNum(initState, "outboxCursor", 0);
                         var initPacket = NewSerializer().Serialize(new Dictionary<string, object>
                         {
                             { "type", "connected" },
-                            { "state", BuildStateEnvelope() }
+                            { "cursor", cur },
+                            { "state", initState }
                         });
-                        byte[] initBytes = Encoding.UTF8.GetBytes("event: sync\ndata: " + initPacket + "\n\n");
+                        byte[] initBytes = Encoding.UTF8.GetBytes("id: " + cur + "\nevent: sync\ndata: " + initPacket + "\n\n");
                         stream.Write(initBytes, 0, initBytes.Length);
                         stream.Flush();
 
@@ -2663,19 +4310,106 @@ namespace OsqLiveNetwork
                 }
                 else if (method == "POST")
                 {
+                    if (Encoding.UTF8.GetByteCount(bodyText) > MaxPayloadBytes)
+                    {
+                        WriteJson(stream, 400, ErrorObj("Air-Lock Rejected: Payload exceeds " + MaxPayloadBytes + " bytes."));
+                        return;
+                    }
                     var body = string.IsNullOrWhiteSpace(bodyText)
                         ? new Dictionary<string, object>()
                         : NewSerializer().Deserialize<Dictionary<string, object>>(bodyText);
                     if (rawPath == "/api/v1/osq/mutate")
                     {
+                        if (!string.IsNullOrEmpty(hdrIdempotencyKey) && string.IsNullOrEmpty(GetStr(body, "idempotencyKey")))
+                            body["idempotencyKey"] = hdrIdempotencyKey;
+                        if (!string.IsNullOrEmpty(hdrSessionId) && string.IsNullOrEmpty(GetStr(body, "sessionId")))
+                            body["sessionId"] = hdrSessionId;
+                        bool preferAsync = hdrPrefer.ToLowerInvariant().Contains("respond-async");
+                        bool isAsync = GetBool(body, "async", false) || preferAsync;
                         int status;
                         var res = MutateRelational(body, out status);
+                        if (status == 200 && isAsync) { status = 202; res["accepted"] = true; }
                         WriteJson(stream, status, res);
                     }
                     else if (rawPath == "/api/v1/osq/temp")
                     {
                         int status;
                         var res = UpdateTemp(body, out status);
+                        WriteJson(stream, status, res);
+                    }
+                    else if (rawPath == "/api/v1/osq/marketplace/verify")
+                    {
+                        int status;
+                        var res = VerifyMarketplaceArtifact(body, out status);
+                        WriteJson(stream, status, res);
+                    }
+                    else if (rawPath == "/api/v1/osq/connectors/execute")
+                    {
+                        int status;
+                        var res = ExecuteConnector(body, out status);
+                        WriteJson(stream, status, res);
+                    }
+                    else if (rawPath == "/api/v1/osq/analytics/snapshot")
+                    {
+                        lock (_stateLock)
+                        {
+                            var snap = ExportWatermarkSnapshot(GetStr(body, "actor", "system"), "explicit-export");
+                            WriteJson(stream, 200, new Dictionary<string, object> { { "ok", true }, { "snapshot", snap } });
+                        }
+                    }
+                    else if (rawPath == "/api/v1/hubcore/register")
+                    {
+                        int status;
+                        var res = RegisterHolon(body, out status);
+                        WriteJson(stream, status, res);
+                    }
+                    else if (rawPath == "/api/v1/hubcore/renew")
+                    {
+                        int status;
+                        var res = RenewRegistration(body, out status);
+                        WriteJson(stream, status, res);
+                    }
+                    else if (rawPath == "/api/v1/hubcore/revoke")
+                    {
+                        int status;
+                        var res = RevokeRegistration(body, out status);
+                        WriteJson(stream, status, res);
+                    }
+                    else if (rawPath == "/api/v1/mesh/hello")
+                    {
+                        WriteJson(stream, 200, MeshHello(body));
+                    }
+                    else if (rawPath == "/api/v1/mesh/advertise")
+                    {
+                        WriteJson(stream, 200, MeshAdvertise());
+                    }
+                    else if (rawPath == "/api/v1/mesh/exchange")
+                    {
+                        WriteJson(stream, 200, MeshExchange(body));
+                    }
+                    else if (rawPath == "/api/v1/mesh/peer-write")
+                    {
+                        int status;
+                        var res = MeshPeerWrite(body, out status);
+                        WriteJson(stream, status, res);
+                    }
+                    else if (rawPath == "/api/v1/osq/ifr/auto-po" || rawPath == "/api/v1/osq/ifr/cancel-reconcile" || rawPath == "/api/v1/osq/rfid/event" || rawPath == "/api/v1/osq/quipu/classify-note" || rawPath == "/api/v1/osq/stockopoly/slot-lookup" || rawPath == "/api/v1/osq/sap/signal")
+                    {
+                        string mapped = rawPath == "/api/v1/osq/ifr/auto-po" ? "ifr.auto_po"
+                            : (rawPath == "/api/v1/osq/ifr/cancel-reconcile" ? "order.cancel_reconcile"
+                            : (rawPath == "/api/v1/osq/rfid/event" ? "rfid.event"
+                            : (rawPath == "/api/v1/osq/quipu/classify-note" ? "quipu.classify_note"
+                            : (rawPath == "/api/v1/osq/stockopoly/slot-lookup" ? "stockopoly.slot_lookup" : "sap.signal"))));
+                        var wrap = new Dictionary<string, object>
+                        {
+                            { "action", mapped },
+                            { "actor", GetStr(body, "actor", "HolonHubLive-API") },
+                            { "persona", GetStr(body, "persona", "Ops / Planner") },
+                            { "payload", body.ContainsKey("payload") && body["payload"] is Dictionary<string, object> ? body["payload"] : body }
+                        };
+                        if (body.ContainsKey("idempotencyKey")) wrap["idempotencyKey"] = body["idempotencyKey"];
+                        int status;
+                        var res = MutateRelational(wrap, out status);
                         WriteJson(stream, status, res);
                     }
                     else
@@ -2712,7 +4446,14 @@ namespace OsqLiveNetwork
 
         private void WriteResponse(NetworkStream stream, int status, string contentType, byte[] body)
         {
-            string reason = status == 200 ? "OK" : (status == 204 ? "No Content" : (status == 400 ? "Bad Request" : (status == 404 ? "Not Found" : (status == 409 ? "Conflict" : "Internal Server Error"))));
+            string reason = status == 200 ? "OK"
+                : (status == 202 ? "Accepted"
+                : (status == 204 ? "No Content"
+                : (status == 400 ? "Bad Request"
+                : (status == 403 ? "Forbidden"
+                : (status == 404 ? "Not Found"
+                : (status == 409 ? "Conflict"
+                : (status == 503 ? "Service Unavailable" : "Internal Server Error")))))));
             string headers =
                 "HTTP/1.1 " + status + " " + reason + "\r\n" +
                 "Content-Type: " + contentType + "\r\n" +
@@ -2720,7 +4461,7 @@ namespace OsqLiveNetwork
                 "Cache-Control: no-store\r\n" +
                 "Access-Control-Allow-Origin: *\r\n" +
                 "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
-                "Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Id\r\n" +
+                "Access-Control-Allow-Headers: Content-Type, Authorization, X-Session-Id, Idempotency-Key, Prefer, Last-Event-ID\r\n" +
                 "Connection: close\r\n\r\n";
             byte[] hb = Encoding.UTF8.GetBytes(headers);
             stream.Write(hb, 0, hb.Length);
@@ -2732,10 +4473,10 @@ namespace OsqLiveNetwork
 '@
 
 Add-Type -TypeDefinition $CSharpSource -ReferencedAssemblies 'System.Web.Extensions'
-Write-Host "[LIVE] x_OSQ Live Network Engine + CRM listening on http://${HostIp}:${Port}" -ForegroundColor Green
+Write-Host "[LIVE] HolonHubLive Network Engine + CRM listening on http://${HostIp}:${Port}" -ForegroundColor Green
 Write-Host "  OSQ UI         : $HtmlPath" -ForegroundColor DarkGray
 Write-Host "  CRM UI (/crm)  : $CrmHtmlPath" -ForegroundColor DarkGray
 Write-Host "  Relational Tier: $RelationalPath" -ForegroundColor DarkGray
 Write-Host "  Shared Temp    : $TempPath" -ForegroundColor DarkGray
-$srv = New-Object OsqLiveNetwork.Server($HostIp, $Port, $HtmlPath, $CrmHtmlPath, $RelationalPath, $MirrorRelationalPath, $TempPath)
+$srv = New-Object HolonHubLive.Server($HostIp, $Port, $HtmlPath, $CrmHtmlPath, $RelationalPath, $MirrorRelationalPath, $TempPath)
 $srv.Run()

@@ -38,15 +38,32 @@ SCRIPTS = {
 }
 
 
-def build_hubcore_envelope(kind: str, producer: str, payload: dict, operation: str = "execute") -> dict:
+def build_hubcore_envelope(
+    kind: str,
+    producer: str,
+    payload: dict,
+    operation: str = "execute",
+    correlation_id: str = None,
+    causation_id: str = None,
+) -> dict:
     tid = f"task-{uuid.uuid4().hex[:12]}"
+    rid = f"res-{uuid.uuid4().hex[:12]}"
+    eid = f"evt-{uuid.uuid4().hex[:12]}"
+    aid = f"art-{kind}-{uuid.uuid4().hex[:8]}"
+    corr_id = correlation_id or f"corr-{uuid.uuid4().hex[:12]}"
+    caus_id = causation_id or tid
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     raw_bytes = json.dumps(payload, sort_keys=True).encode("utf-8")
     content_hash = hashlib.sha256(raw_bytes).hexdigest()
 
     return {
+        "correlation_id": corr_id,
+        "causation_id": caus_id,
+        "task_id": tid,
         "task": {
             "taskId": tid,
+            "correlation_id": corr_id,
+            "causation_id": caus_id,
             "source": "x_hubcore",
             "target": producer,
             "operation": operation,
@@ -54,20 +71,29 @@ def build_hubcore_envelope(kind: str, producer: str, payload: dict, operation: s
             "timestampUtc": now
         },
         "result": {
+            "resultId": rid,
             "taskId": tid,
+            "correlation_id": corr_id,
+            "causation_id": caus_id,
             "producer": producer,
             "status": "SUCCESS",
             "contentHash": content_hash,
             "payload": payload
         },
         "event": {
-            "eventId": f"evt-{uuid.uuid4().hex[:12]}",
+            "eventId": eid,
+            "taskId": tid,
+            "correlation_id": corr_id,
+            "causation_id": caus_id,
             "type": f"osq.{kind}.completed",
             "producer": producer,
             "timestampUtc": now
         },
         "artifact": {
-            "artifactId": f"art-{kind}-{uuid.uuid4().hex[:8]}",
+            "artifactId": aid,
+            "taskId": tid,
+            "correlation_id": corr_id,
+            "causation_id": caus_id,
             "type": f"application/json;kind={kind}",
             "sha256": content_hash
         }

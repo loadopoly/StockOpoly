@@ -3,7 +3,7 @@
     "kernel":  "x_hubcore",
     "appId":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e",
     "description":  "Holons registered with Holon Hub. Maintained by Register-HolonHub.ps1 registration scripts; one entry per holon_id.",
-    "updatedAtUtc":  "2026-11-23T20:40:56.7075229Z",
+    "updatedAtUtc":  "2026-11-25T03:43:11.9396638Z",
     "holons":  [
                    {
                        "holon_id":  "x_deepmap",
@@ -77,15 +77,23 @@
                    },
                    {
                        "holon_id":  "x_osq",
-                       "name":  "x_OSQ - Order, Sales, Quote \u0026 Intelligent Forecast Governance Holon",
-                       "version":  "2.2.1",
+                       "name":  "x_OSQ - HolonHubLive Order, Sales, Quote \u0026 Intelligent Forecast Governance Holon",
+                       "version":  "2.4.0",
                        "capabilities":  [
                                             "osq.forecast-intake",
                                             "osq.forecast-cleansing",
                                             "osq.quipu-intelligence",
                                             "osq.forecast-governance",
                                             "osq.by-transformation",
-                                            "osq.integration-connectors"
+                                            "osq.integration-connectors",
+                                            "inventory.time-phased",
+                                            "routing.dijkstra-density",
+                                            "ifr.auto-po",
+                                            "bom.modular-flatten",
+                                            "rfid.transit-feedback",
+                                            "quipu.note-classify",
+                                            "stockopoly.slot-bridge",
+                                            "sap.signal-bridge"
                                         ],
                        "operations":  [
                                           "intake-normalize",
@@ -94,7 +102,15 @@
                                           "governance-gate",
                                           "by-transform",
                                           "sync-connectors",
-                                          "run-all"
+                                          "run-all",
+                                          "time-phased-qoh",
+                                          "dijkstra-route",
+                                          "auto-po-reconcile",
+                                          "flatten-modular",
+                                          "rfid-telemetry",
+                                          "classify-note",
+                                          "slot-lookup",
+                                          "dispatch-sap-signal"
                                       ],
                        "agentSkillFolder":  "skills/x-osq",
                        "manifestPath":  "m365-copilot/osq/holon.json",
@@ -104,32 +120,43 @@
                                                         "osq.intake.normalized",
                                                         "osq.forecast.cleansed",
                                                         "osq.delta.detected",
+                                                        "osq.inventory.timephased",
                                                         "osq.quipu.curated",
                                                         "osq.overforecast.suppressed",
                                                         "osq.sku.substituted",
+                                                        "osq.quipu.note_classified",
                                                         "osq.governance.approved",
                                                         "osq.emergency_brake.tripped",
                                                         "osq.approval.requested",
+                                                        "osq.sto.duplicate_blocked",
                                                         "osq.blueyonder.transformed",
+                                                        "osq.quote.split_tokenized",
                                                         "osq.connector.exported",
                                                         "osq.sap.reservations.synced",
+                                                        "osq.ifr.po_generated",
+                                                        "osq.receiving.quarantine_flagged",
+                                                        "osq.rfid.transit_updated",
+                                                        "osq.sap.signal_dispatched",
                                                         "osq.pipeline.completed"
                                                     ],
                                       "consumes":  [
                                                        "cpq.quote.accepted",
                                                        "sfdc.opportunity.won",
                                                        "sap.order.booked",
-                                                       "quipu.calibration.updated"
+                                                       "sap.pick.completed",
+                                                       "quipu.calibration.updated",
+                                                       "rfid.tag.scanned"
                                                    ]
                                   },
                        "dependencies":  [
                                             "x_hubcore",
                                             "quipu-observer",
-                                            "gard-marketplace"
+                                            "gard-marketplace",
+                                            "stockopoly"
                                         ],
-                       "contentSha256":  "91cb9a653880af9a37469c032b51ee274804d6860301a4eeb51bada64f5d2376",
-                       "packageVersion":  "1.0.19",
-                       "registeredAtUtc":  "2026-11-23T20:40:56.7075229Z"
+                       "contentSha256":  "ca4c77244b1a331e52117df91c2e24cf1b1b34dd7a126ea9759a665d96b3cae6",
+                       "packageVersion":  "1.0.22",
+                       "registeredAtUtc":  "2026-11-25T03:43:11.9396638Z"
                    }
                ]
 }
