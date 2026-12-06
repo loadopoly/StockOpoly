@@ -639,7 +639,7 @@ QUIPU therefore has no architectural need to become inseparable from HubCore.
 
 ---
 
-# 15.1. x_OSQ: Order, Sales, Quote & Intelligent Forecast Governance Holon (`HolonHubLive` v2.4.0)
+# 15.1. x_OSQ: Order, Sales, Quote & Intelligent Forecast Governance Holon (`HolonHubLive` v2.5.0)
 
 `x_OSQ` establishes an intelligent orchestration layer inside Holon Hub connecting upstream commercial quoting (`x_CRM`, CPQ, Salesforce, SAP) with `HolonHubLive` (`:8900`), `x_HubCore` Air-Lock (`:8000`), `Stockopoly` spatial metrology (`:8181`), downstream supply chain planning (Blue Yonder), and ERP execution (SAP material reservations and bounded UI signals).
 
@@ -680,7 +680,7 @@ x_CRM / CPQ / Salesforce / Future Sources
            RAW_INVENTORY_ADJUST strictly blocked (HTTP 403)
 ```
 
-### Architectural Principles (`HolonHubLive` v2.4.0 & TX03/TX77 Solution Suite):
+### Architectural Principles (`HolonHubLive` v2.5.0 & Cyber-Physical Fulfillment Suite):
 1. **QUIPU is a participant Holon, not the control plane**: HubCore retains ownership of routing, governance, events, connectors, and observability; QUIPU classifies handwritten dock/pallet notes and evaluates statistical risk (`2σ@10d`, `3σ@6d`).
 2. **Retire Snowflake operational pipeline & enforce direct SAP API time-phased QOH**: Snowflake is strictly `analytical-export-only`; `availableAtDate` comes directly from SAP API (accounting for reservations, storage 916 exclusions, in-transit STOs, and excluding past-due CO09 POs).
 3. **Prohibit virtual warehouses (Unified Physical Inventory Marketplace)**: Virtual bins (`TX03-in-TX77` / `NJ22-in-PA50`) are blocked (`HTTP 400`) to prevent MRO backorder hijacking and fake AP/on-hand distortions; physical stock routes across DCs via Weighted Greedy Dijkstra with consolidation vs split-dropship differential and optional holding-cost upcharge.
@@ -710,6 +710,136 @@ x_CRM / CPQ / Salesforce / Future Sources
    • Direct API Time-Phased QOH                    • Watermarked Snapshots Only
    • rust-rfid-open-tracker/v1 (IS/CS)             • Analytical Export / Read-Only Query
    • Bounded SAP Signals (RAW -> 403)                (Zero Operational Feedback to BY)
+```
+
+---
+
+# 15.3. Dual-Speed Cyber-Physical Pathway Bus, M365 Escalation Tiering & 4-Tier Data I/O (v2.5.0)
+
+In `holon-mesh/2.5`, `x_OSQ` (`v2.5.0`) operates as a **Dual-Speed Cyber-Physical Nervous System** separating sub-second physical reflex feedback from single-writer transactional governance and watermarked analytical exports:
+
+1. **Afferent Sensory & Spatial Ingress:** Physical `rust-rfid-open-tracker/v1` events (`POST /api/v1/osq/rfid/event`) and `Stockopoly` (`:8181`) spatial slot reconciliations (`POST /api/v1/osq/stockopoly/slot-lookup`) bind `space` axis telemetry (`quipuSource: "stockopoly"`, `ENU_METER_WORLD_V1` precision anchors via `SpatialBridge.anchor_stockopoly_slot()`) and distill directly into HubCore's `IntakeForwarder.enqueue_distilled_telemetry()` without touching Tier-3 analytical stores.
+2. **Bifurcated Pathway & M365 Escalation Router (`CyberPhysicalPathwayRouter`):**
+   - `GET /api/v1/osq/pathways` and `GET /api/v1/osq/directives` classify every committed mutation and physical event across `REFLEXIVE_FAST_PATH`, `GOVERNED_OWNER_PATH`, `ANALYTICAL_EXPORT_PATH`, and `M365_ESCALATION_PATH`.
+   - Operator notifications bifurcate strictly by severity: `IMMEDIATE_CARD` (`priority >= 0.85`, e.g., `3σ@6d` critical expedite surge or `RECEIVING_QUARANTINE_RETURN`), `SHIFT_DIGEST` (`0.65 <= priority < 0.85`, e.g., `2σ@10d` watch, bin geometry drift, PO reduction, QUIPU handwritten notes), and `LOG_ONLY` (`< 0.65`).
+3. **Closed-Loop Physical Reuptake & 7th Chain (`Return`):**
+   - Physical `RECEIPT_SCAN` (`rfid.event`) and `PICK_COMPLETE_KNOCKOFF` (`sap.signal`) automatically close matching open directives as `CLOSED_PHYSICAL_CONFIRMED` and fire `record_holon_reuptake_pulse()`, while `POST /api/v1/osq/directives/feedback` records explicit manual closure or acknowledgment.
+   - `return-quarantine-governance` is registered as a dedicated 7th-chain (`return`) module governing receiving dock quarantines (`PO_REDUCTION_REQUIRED`, `HOLD_ON_DOCK_FOR_VENDOR_RETURN`).
+4. **Hybrid Push + Durable Cursor Outbox Relay (`GET /api/v1/osq/outbox?sinceCursor=` -> `POST /api/v1/bus/relay`):**
+   - Authoritative commits append to `osq_durable_outbox`, push non-blocking to HubCore when `HUBCORE_RELAY_URL` is configured, and remain replayable via durable `outbox_relay_cursor.json` cursor catch-up.
+
+---
+
+# 15.4. Consolidated Systems Dynamics Mermaid Diagram (`holon-mesh/2.5`)
+
+```mermaid
+flowchart TD
+    subgraph Plane1["1. Plane 1: User Experience, Escalation & Cross-Device Access"]
+        Personas["Operator Personas & Declarative Agent Skills\nPlanner | Customer Portal | Seller | Hub Admin\nx_osq v2.5.0 + x_deepmap v1.3.0"]
+        BrowserShell["x_OSQ / x_CRM / x_Hub Browser Shell\nNodal SVG Map | Printable Floor Kanban | IS-* & CS-* Chat"]
+        BCHints["BroadcastChannel('x_holonhub_live_v2')\nSame-device UI & persona hints ONLY (zero business state)"]
+        OfflineQueue["Device-Local Pending Command Stock\nUncommitted offline queue; replays original idempotencyKey"]
+
+        subgraph EscalationTiers["Efferent Human-in-the-Loop Escalation (CyberPhysicalPathwayRouter)"]
+            TierImm["IMMEDIATE_CARD (priority >= 0.85)\n3-sigma@6d surge | RECEIVING_QUARANTINE_RETURN"]
+            TierDig["SHIFT_DIGEST (0.65 <= priority < 0.85)\n2-sigma@10d watch | Bin drift | PO reduction | QUIPU note"]
+            TierLog["LOG_ONLY (priority < 0.65)\nAudit trail only — zero notification fatigue"]
+        end
+
+        Personas -->|"Interact & review escalations"| BrowserShell
+        BrowserShell <-->|"Local tab hints only"| BCHints
+        BrowserShell -->|"Queue while offline"| OfflineQueue
+    end
+
+    subgraph ShopFloor["2. Afferent Physical Floor & Sub-50ms Reflexive Loops"]
+        RfidEdge["Rust RFID Open Tracker (rust-rfid-open-tracker/v1)\nIS-* (internal STO) & CS-* (customer) ACTIVATE / RECEIPT_SCAN"]
+        Stockopoly["Stockopoly Spatial Metrology (:8181)\n3D bay geometry -> ENU_METER_WORLD_V1 anchors"]
+        PaperNotes["Physical Pallet & Dock Notes\nHandwritten floor exception tags"]
+        ErpFloor["Direct ERP API & Bounded Signal Adapter\nTime-phased QOH [T+0..T+14] (excludes quarantined & past-due POs)\nRAW_INVENTORY_ADJUST -> HTTP 403 DENY"]
+
+        ReflexFast["Reflexive Fast Path (<50ms Balancing Loops B1 & B2)\nB1: Dijkstra EMA edge recalibration (alpha = 0.25)\nB2: Physical auto-closure -> CLOSED_PHYSICAL_CONFIRMED\n+ record_holon_reuptake_pulse()"]
+
+        RfidEdge -->|"POST /api/v1/osq/rfid/event"| ReflexFast
+        Stockopoly -->|"POST /api/v1/osq/stockopoly/slot-lookup"| ReflexFast
+        ErpFloor -->|"PICK_COMPLETE_KNOCKOFF"| ReflexFast
+    end
+
+    subgraph Plane2["3. Plane 2: Sovereign Node A (Home Node) — Control & 4-Tier Data Plane"]
+        subgraph TrustBoundary["Marketplace Trust Gate (:8600) & External Fulfillment"]
+            GardGate["Artifact & Physical DC Trust Gate\nVerifies signature, expiry, replayId (409), SHA-256 digest\nBlocks virtual warehouses (includeVirtual=true -> HTTP 400)"]
+            FulfillAdapter["Authorized Fulfillment / ERP / SFTP Adapter\nSeparates artifact exchange from execution\nKNOWN_RESULT vs UNKNOWN_OUTCOME_HOLD"]
+            GardGate -->|"Verified artifact only"| FulfillAdapter
+        end
+
+        subgraph HubCoreZone["x_HubCore Air-Lock & Coordination Kernel (:8000)"]
+            AirLock["Air-Lock & Declarative Authz Policy\nScoped RS256 JWT | Secret-Refs Only (ENV/VAULT/SECRETREF)\nidempotencyKey -> requestHash (409) | Zero-secret audit"]
+            RegLease["Capability Registry, Active Leases & x_DeepMap v1.3.0\nREGISTER / RENEW / REVOKE (503 + MESH withdraw on expiry)\nMarkov surrogate dissociation (S0..S4)"]
+            HybridBus["Hybrid Outbox-to-HubCore Bus\nPOST /api/v1/bus/relay + pull_from_owner()\nDurable cursor: outbox_relay_cursor.json"]
+            AirLock -->|"Authorized command / query"| RegLease
+            AirLock -->|"WorkerOperator relay"| HybridBus
+        end
+
+        subgraph OwnerZone["HolonHubLive Single-Writer Owner & 7th Chain (:8900, x_OSQ v2.5.0)"]
+            OwnerVal["Owner-Side Validation & Physical Heuristics\nexpectedRevision & fencingToken (409) | Same-Day Duplicate STO (409)\nFuture-Kit Preservation Rule | Weighted Greedy Dijkstra\nSHA-256 Split Quotes | Modular BOM | IFR Auto-PO"]
+            ReturnChain["7th Chain (return): return-quarantine-governance\norder.cancel_reconcile -> PO_REDUCTION_REQUIRED\nUnreduced inbound -> HOLD_ON_DOCK_FOR_VENDOR_RETURN"]
+            Tier1Sqlite[("Tier 1: Authoritative SQLite WAL\nosq.relational.static/v2 + revisions\ncommand_outcomes + osq_durable_outbox")]
+            Tier2Temp[("Tier 2: Ephemeral SQLite Store\nosq.shared.temp/v2 (45s sessions,\n120s 409 locks, drafts, IS/CS chat)")]
+
+            OwnerVal -->|"Cancel / unreduced freight"| ReturnChain
+            OwnerVal -->|"Atomic single-writer commit"| Tier1Sqlite
+            ReturnChain -->|"Quarantine state + outbox"| Tier1Sqlite
+        end
+
+        subgraph IntelData["Intelligence Loop (R1) & Analytical Tiers 3-4"]
+            AnnealIntake["IntakeForwarder.enqueue_distilled_telemetry()\nquipuSource: 'stockopoly' / 'hubcore' | SpatialBridge anchor"]
+            QuipuCore["x_QUIPU Participant Worker (:7100) + x_ModelGateway\nR1 Reinforcing Calibration: EMA 70%+ cap, note classifier,\n2-sigma@10d & 3-sigma@6d surge, CTO score, Process Studio"]
+            Tier3Parquet[("Tier 3: Watermarked Parquet / DuckDB\nexport_watermarked_parquet()\nPOST /api/v1/dataplane/watermark")]
+            Tier4Archive[("Tier 4: Planning & Analytical Archive\n26-week W01-W26 replenishment buckets\nAnalytical warehouse: export-only")]
+
+            AnnealIntake -->|"Blind distilled telemetry"| QuipuCore
+            Tier3Parquet -->|"Governed export"| Tier4Archive
+        end
+    end
+
+    subgraph Plane3["4. Plane 3: Federated Peer Node B & MESH Protocol (holon-mesh/2.5)"]
+        MeshGw["Node A <-> Node B Mutual-TLS MESH Gateway\nHELLO | Lease-scoped ADVERTISE | Sequential EXCHANGE\nDigest-verified watermark SNAPSHOT-PULL"]
+        NodeBPeer["Node B x_HubCore & Local SQLite Store\nIndependent local grants; commits Node B-owned state only\nUnreachable Node A -> HTTP 202 PENDING_HOME_NODE\n(selfPromotedToOwner: false — never self-promotes)"]
+        MeshGw <-->|"Durable peerInbox before ACK"| NodeBPeer
+    end
+
+    %% Cross-plane Systems Dynamics Flows & Feedback Loops
+    BrowserShell -->|"Commands + idempotencyKey / SSE ?sinceCursor="| OwnerVal
+    OfflineQueue -->|"Reconnect replay"| OwnerVal
+    BrowserShell -->|"Collaboration locks & IS/CS chat"| Tier2Temp
+    BrowserShell -->|"Scoped JWT requests"| AirLock
+
+    PaperNotes -->|"POST /api/v1/osq/quipu/classify-note"| QuipuCore
+    ErpFloor -->|"Direct API QOH [T+0..T+14]"| OwnerVal
+    OwnerVal -->|"Bounded ERP signals (PR/PO/QUOTE_RESERVE/RDD)"| ErpFloor
+    Stockopoly <-->|"POST /api/v1/spatial/stockopoly-slot"| AirLock
+
+    ReflexFast -->|"EMA edge weights & auto-close directives"| Tier1Sqlite
+    ReflexFast -->|"Sensory & spatial frames"| AnnealIntake
+
+    Tier1Sqlite -->|"Non-blocking HUBCORE_RELAY_URL push"| HybridBus
+    HybridBus -->|"Cursor catch-up GET /api/v1/osq/outbox?sinceCursor="| Tier1Sqlite
+    HybridBus -->|"Distilled bus events"| AnnealIntake
+    Tier1Sqlite -->|"Classify & route committed events"| EscalationTiers
+    Tier1Sqlite -->|"Authoritative SSE replay"| BrowserShell
+
+    TierImm & TierDig -->|"Immediate Card / Shift Digest"| Personas
+    Personas -->|"POST /api/v1/osq/directives/feedback (Ack / Close)"| OwnerVal
+    ReflexFast -.->|"B2 Closed-Loop Reuptake cancels stale alerts"| EscalationTiers
+
+    QuipuCore -->|"R1 Calibrated confidence, note risk & 2s/3s bounds"| OwnerVal
+    Tier1Sqlite -->|"Immutable snapshot watermark"| Tier3Parquet
+    Tier3Parquet -->|"Read-only analytical features"| QuipuCore
+
+    OwnerVal -->|"Validate physical allocation & shards"| GardGate
+    FulfillAdapter -->|"Bounded connector outcome"| OwnerVal
+    RegLease -->|"Active lease routes (withdraw on revoke/503)"| MeshGw
+    Tier3Parquet -->|"Watermarked snapshot digest"| MeshGw
+    NodeBPeer -.->|"Forward PENDING_HOME_NODE writes on reconnect"| AirLock
 ```
 
 ---

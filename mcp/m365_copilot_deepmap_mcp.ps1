@@ -1107,6 +1107,11 @@ function Invoke-DeepMapTool {
             $vsServerNames = if ($vsMcp -and (Has-Prop $vsMcp 'servers')) { @($vsMcp.servers.PSObject.Properties | ForEach-Object { $_.Name }) } else { @() }
             $pluginServerNames = if ($pluginMcp -and (Has-Prop $pluginMcp 'mcpServers')) { @($pluginMcp.mcpServers.PSObject.Properties | ForEach-Object { $_.Name }) } else { @() }
 
+            $regPath = Join-Path $Script:HubCoreRoot 'holons\registry.json'
+            $regObj  = if (Test-Path $regPath) { Read-JsonFile $regPath } else { $null }
+            $osqHolon = if ($regObj -and (Has-Prop $regObj 'holons')) { @($regObj.holons | Where-Object { $_.holon_id -eq 'x_osq' }) | Select-Object -First 1 } else { $null }
+            $osqVersion = if ($osqHolon -and (Has-Prop $osqHolon 'version')) { [string]$osqHolon.version } else { '2.5.0' }
+
             return [ordered]@{
                 holonId                  = $holon.holon.id
                 holonVersion             = $holon.holon.version
@@ -1116,6 +1121,19 @@ function Invoke-DeepMapTool {
                 verifiedFillInValues     = $answers.verifiedFillInValues
                 auditSummary             = $answers.auditSummary
                 capabilities             = (As-Array $capabilities)
+                cyberPhysicalPathways    = [ordered]@{
+                    xOsqVersion          = $osqVersion
+                    xDeepMapVersion      = $holon.holon.version
+                    holonHubLiveUrl      = 'http://127.0.0.1:8900'
+                    hubCoreAirLockUrl    = 'http://127.0.0.1:8000'
+                    returnChainModule    = 'return-quarantine-governance'
+                    hybridOutboxRelay    = '/api/v1/osq/outbox -> /api/v1/bus/relay'
+                    m365EscalationTiers  = [ordered]@{
+                        immediateCardMin = 0.85
+                        shiftDigestMin   = 0.65
+                        logOnlyBelow     = 0.65
+                    }
+                }
                 governancePolicy         = (Get-DeepmapGovernancePolicy)
                 resolvedAdminBundlePath  = 'm365-copilot/deepmap/resolved_admin_objects_bundle.json'
                 governanceNotice         = 'Namespace separation active: surr-*, sim-*, and synthetic UUIDv5/*.invalid values are never promoted into authoritative tenant ID fields.'
@@ -1514,6 +1532,13 @@ function Invoke-DeepMapTool {
                 asyncStates  = ($text.Contains('queued') -and $text.Contains('inProgress') -and $text.Contains('completed'))
                 foldersChain = ($text.Contains('013SXOB3AJ4IBZNIUMSNFYS7KKJ4QYJ724') -and $text.Contains('013SXOB3HLAHWRH7LUOZCY4X7VMCYGANGZ') -and $text.Contains('013SXOB3CMC67EF26FDBH34L7YEXSUSNAN'))
             }
+            $cyberPhysicalAnchors = [ordered]@{
+                dualSpeedNervousSystem    = $text.Contains('Dual-Speed Cyber-Physical')
+                returnQuarantineChain     = $text.Contains('return-quarantine-governance')
+                immediateM365CardTier     = $text.Contains('IMMEDIATE_CARD')
+                shiftDigestTier           = $text.Contains('SHIFT_DIGEST')
+                durableOutboxRelayCursor  = $text.Contains('outbox_relay_cursor.json')
+            }
             $conformant = $true
             foreach ($v in $assertions.Values) { if (-not $v) { $conformant = $false; break } }
 
@@ -1579,6 +1604,7 @@ function Invoke-DeepMapTool {
                 map                       = [System.IO.Path]::GetFileName($mapPath)
                 mapSha256                 = (Get-Sha256Text $text)
                 assertions                = $assertions
+                cyberPhysicalAnchors      = $cyberPhysicalAnchors
                 conformant                = $conformant
                 finalStates               = $finalStates
                 trace                     = @($trace.ToArray())

@@ -1,0 +1,116 @@
+{
+  "holon": {
+    "id": "x_sc_portfolio",
+    "instanceId": "x_sc_portfolio-node-a-01",
+    "homeNodeId": "node-a-osq-home",
+    "name": "x_SC_Portfolio - FY26/FY27 Supply Chain Portfolio, Hub Optimization & 4-Wall Execution Holon",
+    "version": "1.1.0",
+    "liveRuntime": "HolonHubLive",
+    "protocolVersion": "holon-mesh/2.5",
+    "domains": [
+      "portfolio-anaplan-io-governance",
+      "hub-spoke-promotion-linehaul",
+      "plant-id-kbd-cutover",
+      "uhi-deep-storage-cube-walk",
+      "jennifer-four-wall-continuity",
+      "revrec-hu-flo-routing",
+      "deep-graph-network-attribution"
+    ],
+    "description": "Autonomous Holon Hub domain Holon governing FY26/FY27 Supply Chain Portfolio capital ($81.48M FY27 CapEx / $22.90M OpEx -> FY2030 $12.5B / 95% IS / 95% OTIF / 12% SC Exp / 5.5 Turns), 5-campus Phase II Hub Optimization & coupled Spoke Promotion <-> Linehaul frequency consolidation, multi-building Plant ID KBD cutover & PA50/IL31/TX77/CA51 hypercare gates, UHI (8W/20W) & Deep Storage trailer/cube exit walks, Jennifer/Lucas 2027 voice retirement (29 BRDs / BR-024 outage non-duplicate recovery) + IFC Phantom QOH + Aged STO Fill-or-Kill, and $25M Revenue Recognition Stuck-Pile / WM+EWM HU Lookup / FLO Early Routing ($2.2M).",
+    "skill": "SKILL.md",
+    "entrypoint": "holon/x_sc_portfolio.py",
+    "liveEntrypoint": "../osq/holon/Start-HolonHubLive.ps1",
+    "runtime": "python>=3.9 (stdlib only) + PowerShell 5.1 HolonHubLive HTTP/SSE runtime"
+  },
+  "hub": {
+    "agentSkillFolder": "skills/x-sc-portfolio"
+  },
+  "capabilities": [
+    {
+      "id": "scp.portfolio-governance",
+      "description": "Track FY26 funded IOs (111442..111620), FY27 $81.48M CapEx / $22.90M OpEx Anaplan submissions, EWM FY27 vs FY28 timeline bifurcation, and non-linear cross-initiative dependency cascades.",
+      "operations": [
+        { "id": "portfolio-evaluate", "stage": "scp-portfolio-nerve-center", "mode": "governance", "script": "holon/x_sc_portfolio.py portfolio", "emits": ["scp.portfolio.evaluated"] }
+      ]
+    },
+    {
+      "id": "scp.hub-optimization",
+      "description": "Couple Spoke Promotion Critical Mass (>=4 WOS + IPR PO + Slotting Bin across $265M R52 promo opportunity) directly with 5-campus Linehaul Frequency Consolidation ($4.0M CHI 11 lanes, $3.2M ATL 13 lanes, DAL, PHL, LA).",
+      "operations": [
+        { "id": "hub-optimize", "stage": "scp-hub-spoke-optimizer", "mode": "optimization", "script": "holon/x_sc_portfolio.py hub", "emits": ["scp.hub.lane_consolidated", "scp.spoke.promoted"] }
+      ]
+    },
+    {
+      "id": "scp.plant-id-cutover",
+      "description": "Score and simulate multi-building Plant ID KBDs (PA50, TX77, IL31, CA51) across Offsite Hub Bins vs Systemic FlexLogic, PA50 Mixed-PO 515 guards, Sticky Backorder Alt-Flex, EDI 214, and D0+5/D0+14 hypercare.",
+      "operations": [
+        { "id": "plant-cutover-score", "stage": "scp-plant-cutover-kbd", "mode": "simulation", "script": "holon/x_sc_portfolio.py plant-id", "emits": ["scp.plant_id.kbd_scored"] }
+      ]
+    },
+    {
+      "id": "scp.uhi-cube-relief",
+      "description": "Automate UHI (>8W domestic / >20W import) overstock drawdown walks (CA20 Poppy 450K-500K cube relief / Chino exit) and Monroe/Riverside Deep Storage exit ($11.4M / 6,850K cube, 130-270 trailer avoidance).",
+      "operations": [
+        { "id": "uhi-cube-walk", "stage": "scp-uhi-cube-exit", "mode": "inventory-productivity", "script": "holon/x_sc_portfolio.py uhi", "emits": ["scp.uhi.cube_relieved"] }
+      ]
+    },
+    {
+      "id": "scp.four-wall-execution",
+      "description": "Execute Jennifer/Lucas July 2027 continuity (29 BRDs: BR-001 multi-site, BR-007 multi-tote AL04, BR-008 check-digit+scan, BR-019 EN/ES, BR-024 idempotent session recovery, BR-025 serial capture), IFC Phantom QOH detection, and Aged STO/PO Fill-or-Kill.",
+      "operations": [
+        { "id": "four-wall-guard", "stage": "scp-four-wall-continuity", "mode": "execution-continuity", "script": "holon/x_sc_portfolio.py four-wall", "emits": ["scp.four_wall.session_recovered", "scp.sto.fill_or_kill"] }
+      ]
+    },
+    {
+      "id": "scp.revrec-hu-flo",
+      "description": "Unblock $25M Revenue Recognition stuck-pile via WM/EWM HU Lookup lifecycle, GA02/TX03 Load Exceptions (STAGED_NOT_LOADED), Descartes HU-level & SN Masking readiness, and FLO Early Routing ($2.2M benefit) Temp-HU cleanup.",
+      "operations": [
+        { "id": "revrec-flo-reconcile", "stage": "scp-revrec-hu-flo", "mode": "revenue-recognition", "script": "holon/x_sc_portfolio.py revrec", "emits": ["scp.revrec.hu_reconciled", "scp.flo.departure_cleared"] }
+      ]
+    },
+    {
+      "id": "scp.graph-attribution",
+      "description": "Fuse FLOW-7, DeepMap Markov lineage, OSQ Dijkstra/RFID, PCAT Pareto & Sveedly GIS via Katz-Bonacich propagation and Shapley marginal value attribution to rank shadow-price bottlenecks and synthesize emergent Holon capabilities.",
+      "operations": [
+        { "id": "graph-attribute", "stage": "scp-graph-attribution", "mode": "graph-synthesis", "script": "holon/x_sc_portfolio.py graph", "emits": ["scp.graph.attributed", "scp.capability.synthesized"] }
+      ]
+    }
+  ],
+  "stages": [
+    { "order": 1, "skill": "scp-portfolio-nerve-center", "script": "scp-portfolio-nerve-center/scripts/portfolio_tracker.py" },
+    { "order": 2, "skill": "scp-hub-spoke-optimizer", "script": "scp-hub-spoke-optimizer/scripts/hub_spoke_optimizer.py" },
+    { "order": 3, "skill": "scp-plant-cutover-kbd", "script": "scp-plant-cutover-kbd/scripts/plant_cutover_kbd.py" },
+    { "order": 4, "skill": "scp-uhi-cube-exit", "script": "scp-uhi-cube-exit/scripts/uhi_cube_exit.py" },
+    { "order": 5, "skill": "scp-four-wall-continuity", "script": "scp-four-wall-continuity/scripts/four_wall_continuity.py" },
+    { "order": 6, "skill": "scp-revrec-hu-flo", "script": "scp-revrec-hu-flo/scripts/revrec_hu_flo.py" },
+    { "order": 7, "skill": "scp-graph-attribution", "script": "scp-graph-attribution/scripts/graph_network_attribution.py" }
+  ],
+  "events": {
+    "publishes": [
+      "scp.portfolio.evaluated",
+      "scp.hub.lane_consolidated",
+      "scp.spoke.promoted",
+      "scp.plant_id.kbd_scored",
+      "scp.uhi.cube_relieved",
+      "scp.four_wall.session_recovered",
+      "scp.sto.fill_or_kill",
+      "scp.revrec.hu_reconciled",
+      "scp.flo.departure_cleared",
+      "scp.graph.attributed",
+      "scp.capability.synthesized"
+    ],
+    "consumes": [
+      "osq.pipeline.completed",
+      "osq.txk7_dakit.routed",
+      "stockopoly.slot.dc_assigned",
+      "rfid.tag.scanned"
+    ]
+  },
+  "dependencies": [
+    "x_hubcore",
+    "x_osq",
+    "x_deepmap",
+    "quipu-observer",
+    "stockopoly"
+  ]
+}

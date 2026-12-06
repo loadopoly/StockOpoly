@@ -3,7 +3,7 @@
     "bundleId":  "resolved-admin-bundle-fe99bbb3",
     "resolutionEngine":  "markov-chain-state-transition-model",
     "governanceMode":  "adaptive",
-    "resolvedAt":  "2026-11-20T18:38:25.0291304Z",
+    "resolvedAt":  "2026-11-25T18:29:51.5334027Z",
     "tenant":  {
                    "tenantId":  "fe99bbb3-bdc3-4260-998e-c28159c895a2",
                    "primaryDomain":  "hdsupply.com",
@@ -405,7 +405,7 @@
     "authenticationAttempt":  {
                                   "graphApiApplications":  {
                                                                "endpoint":  "https://graph.microsoft.com/v1.0/applications?$top=5",
-                                                               "attemptedAt":  "2026-11-20T18:38:24.8731452Z",
+                                                               "attemptedAt":  "2026-11-25T18:29:51.3192655Z",
                                                                "httpStatus":  401,
                                                                "status":  "authentication-required",
                                                                "challenge":  "Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\"",
@@ -416,7 +416,7 @@
                                                            },
                                   "graphApiGrants":  {
                                                          "endpoint":  "https://graph.microsoft.com/v1.0/oauth2PermissionGrants?$top=5",
-                                                         "attemptedAt":  "2026-11-20T18:38:24.9413274Z",
+                                                         "attemptedAt":  "2026-11-25T18:29:51.3699983Z",
                                                          "httpStatus":  401,
                                                          "status":  "authentication-required",
                                                          "challenge":  "Bearer realm=\"\", authorization_uri=\"https://login.microsoftonline.com/common/oauth2/authorize\", client_id=\"00000003-0000-0000-c000-000000000000\"",
@@ -427,7 +427,7 @@
                                                      },
                                   "powerPlatformAdminApi":  {
                                                                 "endpoint":  "https://api.bap.microsoft.com/providers/Microsoft.BusinessAppPlatform/scopes/admin/environments?api-version=2020-10-01",
-                                                                "attemptedAt":  "2026-11-20T18:38:24.9781430Z",
+                                                                "attemptedAt":  "2026-11-25T18:29:51.4178848Z",
                                                                 "httpStatus":  401,
                                                                 "status":  "authentication-required",
                                                                 "challenge":  "Bearer resource=\"https://service.powerapps.com/\", error=\"invalid_token\", error_description=\"A+client+certificate+or+authorization+header+was+not+provided.\"",

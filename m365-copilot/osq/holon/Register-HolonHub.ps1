@@ -66,6 +66,7 @@ if (Test-Path (Join-Path $OsqRoot 'Module.html')) { $include.Add('Module.html') 
 if (Test-Path (Join-Path $OsqRoot 'x_OSQ.html')) { $include.Add('x_OSQ.html') }
 if (Test-Path (Join-Path $OsqRoot 'OSQ.html')) { $include.Add('OSQ.html') }
 if (Test-Path (Join-Path $OsqRoot 'x_CRM.html')) { $include.Add('x_CRM.html') }
+if (Test-Path (Join-Path $OsqRoot 'x_SLOT.html')) { $include.Add('x_SLOT.html') }
 if (Test-Path (Join-Path $OsqRoot 'holon\Start-HolonHubLive.ps1')) { $include.Add('holon/Start-HolonHubLive.ps1') }
 if (Test-Path (Join-Path $OsqRoot 'holon\Invoke-OsqPipeline.ps1')) { $include.Add('holon/Invoke-OsqPipeline.ps1') }
 foreach ($stage in $holon.stages) {
@@ -132,13 +133,20 @@ $starters = @(
     [pscustomobject]@{ title = 'OSQ: QUIPU forecast intelligence';   text = 'Engage QUIPU inside Holon Hub via x_OSQ to score forecast confidence, suppress 70%+ over-forecasting anomalies, and manage SKU substitutions without duplicate demand.' },
     [pscustomobject]@{ title = 'OSQ: simulate lead times & front-load'; text = 'Simulate import vs domestic lead-time sensitivity and evaluate front-loading risk for RenoPlus project demand using x_OSQ and QUIPU.' },
     [pscustomobject]@{ title = 'OSQ: evaluate Emergency Brake';      text = 'Check the x_OSQ Emergency Brake exception status to determine if low confidence or abnormal import volume triggers a governance hold.' },
-    [pscustomobject]@{ title = 'OSQ: transform for Blue Yonder & SAP'; text = 'Transform cleansed, governed demand into Blue Yonder 26-week replenishment buckets and synchronize SAP material reservations.' }
+    [pscustomobject]@{ title = 'OSQ & Stockopoly: x_SLOT & BY/SAP'; text = 'Use Stockopoly x_SLOT and x_OSQ to assign TX03/TX77 campus slotting picks (Number=FM, Alpha=MC), anchor bins in ENU_METER_WORLD_V1, reconcile External Shadow Inventory from autonomous Snowflake pulls, and sync Blue Yonder & SAP reservations.' }
 )
-$titles = $starters | ForEach-Object { $_.title }
-$da.conversation_starters = @(@($da.conversation_starters | Where-Object { $titles -notcontains $_.title }) + $starters)
+$titles = @($starters | ForEach-Object { $_.title }) + @('OSQ: transform for Blue Yonder & SAP', 'OSQ: TX03/TX77 picks & BY/SAP sync')
+$others = @($da.conversation_starters | Where-Object { $titles -notcontains $_.title })
+$combined = @($others + $starters)
+if ($combined.Count -gt 12) {
+    $keepOtherCount = [Math]::Max(0, 12 - [Math]::Min(4, $starters.Count))
+    $da.conversation_starters = @($others | Select-Object -First $keepOtherCount) + @($starters | Select-Object -First (12 - $keepOtherCount))
+} else {
+    $da.conversation_starters = $combined
+}
 
 $begin = '## Registered Holons'
-$osqBlock = "- x_osq v$($holon.holon.version) (skill: $skillLeaf) - HolonHubLive (:8900) capabilities osq.forecast-intake, osq.forecast-cleansing, osq.quipu-intelligence, osq.forecast-governance, osq.by-transformation, osq.integration-connectors across $($holon.stages.Count) stages: ingest CPQ/SFDC/SAP, direct API time-phased QOH (Snowflake analytics-only), QUIPU note classification & 70%+ suppression, Dijkstra physical inventory marketplace, IFR auto-PO & cancel-quarantine, RFID telemetry, Stockopoly & SAP signal bridges."
+$osqBlock = "- x_osq v$($holon.holon.version) (skill: $skillLeaf) - HolonHubLive (:8900) capabilities osq.forecast-intake, osq.forecast-cleansing, osq.quipu-intelligence, osq.forecast-governance, osq.by-transformation, osq.integration-connectors, stockopoly.slot-bridge across $($holon.stages.Count) stages: ingest CPQ/SFDC/SAP, direct API time-phased QOH, QUIPU note classification & 70%+ suppression, Dijkstra physical inventory marketplace, Stockopoly (:8181) x_SLOT.html TX03/TX77 slotting & External Shadow Inventory (autonomous Snowflake pulls), IFR auto-PO & cancel-quarantine, RFID telemetry & SAP signal bridges."
 
 $instr = [string]$da.instructions
 $idx = $instr.IndexOf("`n$begin")

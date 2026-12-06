@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>x_PORTFOLIO — Holon Hub FY26/FY27 Supply Chain Portfolio Command Center</title>
+  <style>
+    :root {
+      --bg:#060c18; --surface:#0f172a; --surface2:#162238; --border:#25354f;
+      --text:#f1f5f9; --muted:#94a3b8; --pri:#0284c7; --teal:#14b8a6;
+      --ok:#10b981; --warn:#f59e0b; --danger:#ef4444; --orange:#f96302;
+      --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { background:#091122; border-bottom:1px solid var(--border); padding:10px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    .brand { display:flex; align-items:center; gap:10px; }
+    .badge-icon { width:36px; height:36px; border-radius:9px; background:linear-gradient(135deg,#0284c7,#14b8a6); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; }
+    .nav-bar { display:flex; gap:6px; padding:8px 18px; background:var(--surface); border-bottom:1px solid var(--border); overflow-x:auto; flex-wrap:wrap; }
+    .tab-btn { padding:7px 13px; border-radius:7px; border:1px solid var(--border); background:var(--surface2); color:var(--muted); font-weight:700; font-size:12px; cursor:pointer; white-space:nowrap; }
+    .tab-btn.active { background:#0369a1; border-color:#38bdf8; color:#fff; }
+    main { flex:1; padding:16px 18px 42px; max-width:1520px; width:100%; margin:0 auto; }
+    .pane { display:none; }
+    .pane.active { display:block; }
+    .grid-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-bottom:14px; }
+    .grid-2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:14px; margin-bottom:14px; }
+    .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:14px; }
+    .card h2 { font-size:13.5px; text-transform:uppercase; letter-spacing:.05em; color:#7dd3fc; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+    .kpi { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; }
+    .kpi-lbl { font-size:10.5px; text-transform:uppercase; color:var(--muted); letter-spacing:.04em; }
+    .kpi-val { font-size:21px; font-weight:800; margin-top:3px; color:#f8fafc; }
+    .kpi-sub { font-size:11px; color:var(--teal); margin-top:2px; }
+    .btn { display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:6px; border:1px solid var(--border); background:var(--surface2); color:var(--text); font-size:12px; font-weight:600; cursor:pointer; text-decoration:none; }
+    .btn:hover { border-color:#38bdf8; }
+    .btn.pri { background:#0284c7; border-color:#38bdf8; color:#fff; }
+    .btn.ok { background:#047857; border-color:#10b981; color:#fff; }
+    .btn.warn { background:#b45309; border-color:#f59e0b; color:#fff; }
+    .inp { background:#060c18; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font-size:12px; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .pill { font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid; }
+    .pill-ok { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.4); color:#34d399; }
+    .pill-warn { background:rgba(245,158,11,0.14); border-color:rgba(245,158,11,0.4); color:#fcd34d; }
+    .pill-bad { background:rgba(239,68,68,0.15); border-color:rgba(239,68,68,0.45); color:#fca5a5; }
+    .pill-info { background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.4); color:#7dd3fc; }
+    .tbl-wrap { overflow:auto; border:1px solid var(--border); border-radius:7px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; text-align:left; }
+    th { background:#111d33; color:var(--muted); padding:7px 9px; font-size:10.5px; text-transform:uppercase; }
+    td { padding:7px 9px; border-top:1px solid rgba(37,53,79,0.7); }
+    pre.out { background:#040812; border:1px solid var(--border); border-radius:7px; padding:10px; font-family:var(--mono); font-size:11.5px; color:#a5f3fc; overflow:auto; max-height:220px; white-space:pre-wrap; }
+    .cascade { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 0; }
+    .node-box { background:#0b172b; border:1px solid #38bdf8; border-radius:8px; padding:8px 11px; font-size:11.5px; min-width:165px; }
+  </style>
+</head>
+<body>
+<script id="scp-internalized-blobs">
+/*__INTERNALIZED_STATE_START__*/window.__SCP_INTERNALIZED_STATE__={"version":"1.0.0","northStarFy30":{"salesBillions":12.5,"inStockPct":95.0,"scOtifPct":95.0,"scExpensePct":12.0,"turns":5.5,"nextDayFleetTamPct":90.0,"safetyCompromise":0},"fy27Anaplan":{"totalCapexMillions":81.48,"totalOpexMillions":22.90,"totalBenefitsMillions":13.369,"buckets":[{"area":"RTB (Refresh/MHE/Facilities/AP/VMI)","capexM":18.20,"opexM":0.00,"benefitM":0.83,"status":"Submitted"},{"area":"Network Strategy (Spark/Hub/SIMPL/Bayonne/Co-Loc/VMI/XD)","capexM":39.60,"opexM":18.55,"benefitM":5.20,"status":"Submitted"},{"area":"Projects (TMS $4.0M + EWM $7.3M)","capexM":11.30,"opexM":1.75,"benefitM":4.271,"status":"Submitted"},{"area":"5 Experiences (IPR/Trans/4-Wall/DC Ops/VAS)","capexM":12.38,"opexM":2.60,"benefitM":3.068,"status":"Validating ($10.27M Run-Rate)"}]},"fy26FundedIOs":[{"io":"111442","program":"4-Walls, IPR & Transportation Experience","plannedM":10.334,"availableM":5.692},{"io":"111414","program":"DC Refresh Project","plannedM":8.00,"availableM":0.893},{"io":"111354","program":"Aged MHE Replacement","plannedM":4.60,"availableM":0.359},{"io":"111355/111440","program":"DC Ops / Asset Protection / RTB","plannedM":5.396,"availableM":0.877},{"io":"111320","program":"Bayonne Conveyor & In-Housing","plannedM":1.60,"availableM":0.039},{"io":"111502/111620","program":"LA Project Poppy (Chino Exit)","plannedM":1.30,"availableM":0.65}],"hubZones":[{"zone":"CHI (IL30/IL31)","opportunityM":4.0,"lanes":11,"sampleLane":"Columbus -> Buffalo ($508K, 2x->1x/d) | Spark 400K->1M sq ft","status":"IN_EXECUTION"},{"zone":"ATL (GA02)","opportunityM":3.2,"lanes":13,"sampleLane":"JAX->Miami ($361K, 65->89%) | JAX->FM/LAK ($291K) | ATL->TAL ($313K)","status":"PICK_MOD_97PCT"},{"zone":"DAL (TX03/TX77)","opportunityM":1.605,"lanes":6,"sampleLane":"FM->DEN ($725K) | FM->KC ($502K) | DEN->SLC ($378K ON HOLD)","status":"KITTING_KBD_GATED"},{"zone":"PHL (NJ22/PA50)","opportunityM":0.89,"lanes":5,"sampleLane":"LEV->BOS ($450K Complete) | LEV->Auburn ($440K ON HOLD)","status":"PROMO_GATED"},{"zone":"LA (CA20/CA51)","opportunityM":2.998,"lanes":6,"sampleLane":"SB->SEA ($1.6M) | SB->SJ ($553K) | SB->SAC ($464K)","status":"POPPY_CUBE_EXIT"}],"unapprovedSpokes":[{"dc":"FL19","name":"Miami","skus":1322,"r52SalesM":45.49,"cube":1152046},{"dc":"FL45","name":"Orlando","skus":1167,"r52SalesM":41.30,"cube":813469},{"dc":"TX35","name":"Austin","skus":742,"r52SalesM":20.61,"cube":510690},{"dc":"CA01","name":"San Diego","skus":596,"r52SalesM":14.96,"cube":424580}],"plantKbds":[{"plant":"PA50","hub":"NJ22 Philadelphia","status":"LIVE_LESSONS_CAPTURED","issues":"Mixed PO 515 bin block, sticky backorder no Alt-Flex, FedEx label & EDI 214 HubHDSupply"},{"plant":"TX77","hub":"TX03 Dallas","status":"PAUSED_PENDING_KITTING_KBD","issues":"No cross-plant SAP reservations; off-site TXK7/DA KIT workaround"},{"plant":"IL31","hub":"IL30 Joliet Spark","status":"KBD_ACTIVE_DEC26","issues":"Options: Mar vs 4/19 vs Offsite kitting (IL31 bins built in IL30); Nov 26-Jul 27 ramp"},{"plant":"CA51","hub":"CA20 Mira Loma","status":"ON_HOLD_POPPY_COI","issues":"Linked to Chino cube relief (450K-500K cube) & Riverside/Pomona/SB exit"}],"jenniferBrds":[{"id":"BR-001","cap":"Multi-site config & workflow variants","phase":"Phase 1 (MVP)","prio":"Must Have"},{"id":"BR-007","cap":"Multi-tote / multi-container execution (AL04)","phase":"Phase 1 (MVP)","prio":"Must Have"},{"id":"BR-008","cap":"Location check-digit + strategic barcode pick-path","phase":"Phase 1 (MVP)","prio":"Must Have"},{"id":"BR-013","cap":"End-to-end HU / container / Pick / Conveyor traceability","phase":"Phase 1 (MVP)","prio":"Must Have"},{"id":"BR-019","cap":"Bilingual Spanish/English (validated site languages)","phase":"Phase 1 (MVP)","prio":"Should Have"},{"id":"BR-024","cap":"Outage pause/resume, session unlock & non-duplicate fallback","phase":"Phase 1 (MVP)","prio":"Must Have"},{"id":"BR-025","cap":"HVAC/Appliance Serialized picking integrity","phase":"Phase 1 (MVP)","prio":"Must Have"},{"id":"BR-018","cap":"Governed role/workflow productivity analytics","phase":"Phase 2","prio":"Should Have"}],"handlingUnits":[{"hu":"HU-GA02-900142","site":"GA02 (EWM)","state":"STAGED_NOT_LOADED","order":"ORD-44108","revUsd":48250,"blocker":"Load Exception: staged Dock 14, scan-to-load missing"},{"hu":"HU-TX03-884210","site":"TX03 (WM)","state":"IN_TRANSIT_LINEHAUL","order":"STO-99210","revUsd":19400,"blocker":"Linehaul serial sync to downstream spoke"},{"hu":"HU-TEMP-FLO-009","site":"GA02 (FLO)","state":"TEMP_HU_OPEN","order":"RTE-FLO-12","revUsd":31800,"blocker":"Early Routing Day 3: Temp HU cleanup prior to dispatch"},{"hu":"HU-IL30-771004","site":"IL30 (Spark)","state":"CREDIT_HOLD","order":"ORD-81022","revUsd":15900,"blocker":"Credit hold release check required in HU Lookup"}],"graphNodes":[{"id":"SUP-TIER2-RESIN","label":"Sub-Tier Raw / Resin / Port Congestion","directM":4.2,"otifBps":65},{"id":"IFC-LAX-POPPY","label":"IFC Inbound X-Dock & Chino/Poppy Flow","directM":4.9,"otifBps":70},{"id":"KIT-FLEX-TX03","label":"Cross-Plant Kit / FlexLogic Reservation","directM":2.2,"otifBps":180},{"id":"PLANT-IL31-TX77","label":"Multi-Building Plant ID KBDs (PA50/TX77/IL31/CA51)","directM":1.1,"otifBps":140},{"id":"PROMO-R52-265M","label":"Spoke Promo Critical Mass (>=4 WOS, $265M R52)","directM":14.5,"otifBps":165},{"id":"LH-5CAMPUS-12.7M","label":"5-Campus Linehaul Consolidation ($12.7M)","directM":12.7,"otifBps":95},{"id":"UHI-MONROE-CHINO","label":"UHI (8W/20W) & Deep Storage Trailer Exit","directM":6.4,"otifBps":55},{"id":"EXEC-JENNIFER-BR024","label":"Jennifer 4-Wall Voice (BR-024) & Aged STO ForK","directM":3.8,"otifBps":120},{"id":"REVREC-HU-27.2M","label":"RevRec ($25M) + HU Lookup + FLO Routing ($2.2M)","directM":27.2,"otifBps":85},{"id":"NORTHSTAR-OTIF-WC","label":"FY30 North Star ($12.5B / 95% OTIF / 5.5x Turns)","directM":18.0,"otifBps":210}],"graphEdges":[{"from":"SUP-TIER2-RESIN","to":"IFC-LAX-POPPY","weight":0.72,"shadowPriceM":4.8},{"from":"IFC-LAX-POPPY","to":"KIT-FLEX-TX03","weight":0.68,"shadowPriceM":6.1},{"from":"IFC-LAX-POPPY","to":"UHI-MONROE-CHINO","weight":0.76,"shadowPriceM":7.9},{"from":"KIT-FLEX-TX03","to":"PLANT-IL31-TX77","weight":0.91,"shadowPriceM":18.4},{"from":"PLANT-IL31-TX77","to":"PROMO-R52-265M","weight":0.84,"shadowPriceM":15.2},{"from":"PROMO-R52-265M","to":"LH-5CAMPUS-12.7M","weight":0.88,"shadowPriceM":12.7},{"from":"UHI-MONROE-CHINO","to":"LH-5CAMPUS-12.7M","weight":0.61,"shadowPriceM":6.4},{"from":"LH-5CAMPUS-12.7M","to":"EXEC-JENNIFER-BR024","weight":0.64,"shadowPriceM":5.3},{"from":"EXEC-JENNIFER-BR024","to":"REVREC-HU-27.2M","weight":0.85,"shadowPriceM":16.8},{"from":"REVREC-HU-27.2M","to":"NORTHSTAR-OTIF-WC","weight":0.90,"shadowPriceM":22.0},{"from":"PROMO-R52-265M","to":"NORTHSTAR-OTIF-WC","weight":0.78,"shadowPriceM":19.5}]};/*__INTERNALIZED_STATE_END__*/
+</script>
+<header>
+  <div class="brand">
+    <div class="badge-icon">xP</div>
+    <div>
+      <div style="font-size:15px;font-weight:800;">x_PORTFOLIO &mdash; Holon Hub FY26/FY27 Supply Chain Command Center</div>
+      <div style="font-size:11.5px;color:var(--muted);">Holon <code>x_sc_portfolio v1.1.0</code> &bull; FY2030 North Star ($12.5B / 95% IS &amp; OTIF / 12% Exp) &bull; Zero Mandates</div>
+    </div>
+  </div>
+  <div class="row">
+    <span id="conn-pill" class="pill pill-info">Standalone / Hydrating...</span>
+    <span id="rev-pill" class="pill pill-ok">Rev -</span>
+    <a class="btn" href="/suite">Suite Home</a>
+    <a class="btn" href="/" target="_blank" rel="noopener">x_OSQ (/)</a>
+    <a class="btn" href="/crm" target="_blank" rel="noopener">x_CRM (/crm)</a>
+    <a class="btn" href="/slot" target="_blank" rel="noopener">x_SLOT (/slot)</a>
+    <button type="button" class="btn ok" onclick="window.savePortfolioOfflineHtmlSnapshot()">&#128190; Save Offline HTML</button>
+  </div>
+</header>
+<nav class="nav-bar">
+  <button type="button" class="tab-btn active" onclick="showTab('t-nerve', this)">1. Nerve Center &amp; FY27 Anaplan ($81.48M)</button>
+  <button type="button" class="tab-btn" onclick="showTab('t-hub', this)">2. Hub Opt, Spoke Promos &amp; Linehaul</button>
+  <button type="button" class="tab-btn" onclick="showTab('t-plant', this)">3. Plant ID Cutover KBD (IL31/TX77/CA51/PA50)</button>
+  <button type="button" class="tab-btn" onclick="showTab('t-uhi', this)">4. UHI 8W/20W Cube Relief &amp; Deep Storage Exit</button>
+  <button type="button" class="tab-btn" onclick="showTab('t-4wall', this)">5. Jennifer 2027 4-Wall, IFC &amp; STO ForK</button>
+  <button type="button" class="tab-btn" onclick="showTab('t-revrec', this)">6. RevRec ($25M), HU Lookup &amp; FLO ($2.2M)</button>
+  <button type="button" class="tab-btn" onclick="showTab('t-graph', this)">7. Deep Graph Attribution &amp; Capability Synthesis</button>
+</nav>
+<main>
+  <section id="t-nerve" class="pane active">
+    <div class="grid-kpi" id="north-star-kpis"></div>
+    <div class="card">
+      <h2>Non-Linear Portfolio Dependency Cascade <span class="pill pill-info">FLOW-7 &bull; Zero Mandates</span></h2>
+      <div class="cascade">
+        <div class="node-box"><strong>1. FlexLogic / Kitting</strong><br><span style="color:var(--muted);">Cross-plant SAP reservation fix (TXK7 / IL31-in-IL30)</span></div>
+        <span>&rarr;</span>
+        <div class="node-box"><strong>2. Plant ID Go-Lives</strong><br><span style="color:var(--muted);">PA50 &bull; TX77 &bull; IL31 &bull; CA51 ($1.1M benefit)</span></div>
+        <span>&rarr;</span>
+        <div class="node-box"><strong>3. Spoke Promotions</strong><br><span style="color:var(--muted);">&ge;4 WOS + PO + Bin ($265M R52 / $7.2M+ LH unlock)</span></div>
+        <span>&rarr;</span>
+        <div class="node-box"><strong>4. UHI &amp; Deep Storage Exit</strong><br><span style="color:var(--muted);">CA20 500K cube Chino &bull; Monroe 130–270 trailers</span></div>
+        <span>&rarr;</span>
+        <div class="node-box"><strong>5. 4-Wall &amp; RevRec/FLO</strong><br><span style="color:var(--muted);">Jennifer 7/2027 &bull; $25M HU Cleanup &bull; $2.2M FLO</span></div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h2>FY27 Anaplan Submissions ($81.48M CapEx / $22.90M OpEx)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Portfolio Bucket</th><th>FY27 CapEx</th><th>FY27 OpEx</th><th>FY27 Benefits</th><th>Status</th></tr></thead><tbody id="anaplan-tbody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>FY26 Active Funded IOs &amp; EWM Timeline Bifurcation</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>IO #</th><th>Program / Experience</th><th>Planned ($M)</th><th>Available ($M)</th></tr></thead><tbody id="io-tbody"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-hub" class="pane">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Coupled Spoke Promotion &harr; Linehaul Simulator</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="hub-lane" class="inp" value="JAX->FM/LAK" style="width:130px;">
+          <label style="font-size:11.5px;">Spoke WOS:<input id="hub-wos" class="inp" type="number" step="0.5" value="4.5" style="width:65px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;">Util%:<input id="hub-util" class="inp" type="number" value="54" style="width:60px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;"><input id="hub-po" type="checkbox" checked> IPR PO Cut</label>
+          <label style="font-size:11.5px;"><input id="hub-bin" type="checkbox" checked> Bin Slotted</label>
+          <button type="button" class="btn pri" onclick="runHubOptimize()">Evaluate Coupling</button>
+        </div>
+        <pre class="out" id="hub-eval-out">Adjust WOS (&lt;4 holds linehaul reduction; &ge;4 unlocks consolidation) and click Evaluate Coupling.</pre>
+      </div>
+      <div class="card">
+        <h2>5-Campus Phase II Hub Optimization &amp; Linehaul Savings</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Hub Zone</th><th>Savings ($M)</th><th>Lanes</th><th>Key Workstreams</th><th>Status</th></tr></thead><tbody id="hubzones-tbody"></tbody></table></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Remaining High-Value Unapproved Spoke Promotion Opportunity ($265M R52 Pool)</h2>
+      <div class="tbl-wrap"><table><thead><tr><th>Spoke DC</th><th>Market</th><th>Eligible SKUs</th><th>R52 Sales ($M)</th><th>R52 Cube</th></tr></thead><tbody id="spokes-tbody"></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="t-plant" class="pane">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Plant ID KBD &amp; PA50 Lessons-Learned Gate Simulator</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <select id="kbd-plant" class="inp"><option value="IL31">IL31 (Joliet Spark)</option><option value="TX77">TX77 (Dallas MC)</option><option value="CA51">CA51 (Mira Loma Poppy)</option><option value="PA50">PA50 (Levittown/NJ22)</option></select>
+          <select id="kbd-kitmode" class="inp"><option value="OFFSITE_HUB_BINS">Option 1: Offsite Hub Kitting Bins</option><option value="SYSTEMIC_FLEX_LOGIC">Option 2: Systemic FlexLogic Upload</option></select>
+          <label style="font-size:11.5px;"><input id="kbd-515" type="checkbox" checked> 515 Mixed-PO Cleared</label>
+          <label style="font-size:11.5px;"><input id="kbd-altflex" type="checkbox" checked> Alt-Flex Backorder</label>
+          <label style="font-size:11.5px;"><input id="kbd-edi214" type="checkbox" checked> EDI 214 + FedEx Smoke</label>
+          <button type="button" class="btn pri" onclick="runPlantCutover()">Score Cutover KBD</button>
+        </div>
+        <pre class="out" id="kbd-eval-out">Select plant and pre-flight controls to compute cutover readiness &amp; hypercare plan.</pre>
+      </div>
+      <div class="card">
+        <h2>Active Multi-Building Plant ID Tracker ($1.1M Anaplan Benefit)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Plant ID</th><th>Campus</th><th>Status</th><th>Key Constraints &amp; KBD Notes</th></tr></thead><tbody id="kbd-tbody"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-uhi" class="pane">
+    <div class="grid-2">
+      <div class="card">
+        <h2>CA20 Project Poppy (450K–500K Cube Chino Exit) &amp; UHI (8W/20W)</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <label style="font-size:11.5px;">UHI Cube:<input id="uhi-cube" class="inp" type="number" value="507000" style="width:90px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;">Weekly Relief:<input id="uhi-rate" class="inp" type="number" value="18500" style="width:85px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;">Storage Trailers:<input id="uhi-trailers" class="inp" type="number" value="190" style="width:75px;margin-left:4px;"></label>
+          <button type="button" class="btn pri" onclick="runUhiWalk()">Project Exit &amp; Trailer Avoidance</button>
+        </div>
+        <pre class="out" id="uhi-eval-out">FW43 CA20 UHI overstock: 507K cube (8W Domestic / 20W Import). Monroe Deep Storage: $11.4M / 6,850K cube ($1.6M &amp; 88K/wk sell-down).</pre>
+      </div>
+      <div class="card">
+        <h2>7 Capacity Relief Levers &amp; Deep Storage Exit Metrics</h2>
+        <ul style="padding-left:18px;font-size:12.5px;line-height:1.65;color:#cbd5e1;">
+          <li><strong>Riverside Exited (8/17/26) &bull; Pomona &amp; San Bernardino (1/31/27) &bull; Chino Target (6/2027)</strong></li>
+          <li><strong>Dynamic Deployment (-190K cube) &bull; Promotions (-148.3K) &bull; IFC Flow (-140.8K)</strong></li>
+          <li><strong>Network Balancing (-99K) &bull; Long Tail / Anew Marketplace / THD.com Liquidations ($310K Z4)</strong></li>
+          <li><strong>Trailer Cost Avoidance:</strong> 130–270 storage trailers eliminated &rarr; <strong>$3.2M–$6.4M annualized</strong></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-4wall" class="pane">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Jennifer BR-024 Outage Recovery, IFC Phantom QOH &amp; Aged STO ForK</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="fw-sess" class="inp" value="PICK-SESS-AL04-77" style="width:140px;">
+          <label style="font-size:11.5px;">Retry Picks CSV:<input id="fw-picks" class="inp" value="PK-101,PK-102" style="width:120px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;">STO Age(d):<input id="fw-sto-age" class="inp" type="number" value="22" style="width:60px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;">IFC Variance u:<input id="fw-ifc-var" class="inp" type="number" value="14" style="width:60px;margin-left:4px;"></label>
+          <button type="button" class="btn pri" onclick="runExecutionGuard('fourwall')">Simulate Recovery &amp; ForK</button>
+        </div>
+        <pre class="out" id="fw-eval-out">Click Simulate Recovery &amp; ForK to verify BR-024 non-duplicate pick protection, Aged STO Fill-or-Kill (&gt;14d), and IFC Phantom On-Hand detection.</pre>
+      </div>
+      <div class="card">
+        <h2>Jennifer / Lucas Voice Retirement (July 1, 2027 &bull; 29 BRDs)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>BRD</th><th>Capability Requirement</th><th>Phase</th><th>Priority</th></tr></thead><tbody id="brd-tbody"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-revrec" class="pane">
+    <div class="grid-2">
+      <div class="card">
+        <h2>RevRec Unblocker, HU Lookup &amp; FLO Early Routing Departure Gate</h2>
+        <div class="row" style="margin-bottom:8px;">
+          <input id="rr-hu" class="inp" value="HU-GA02-900142" style="width:145px;">
+          <label style="font-size:11.5px;">Temp HUs:<input id="rr-temphu" class="inp" type="number" value="2" style="width:55px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;"><input id="rr-sn" type="checkbox" checked> HVAC/Linehaul SN Masked</label>
+          <label style="font-size:11.5px;"><input id="rr-descartes" type="checkbox" checked> Descartes HU-Level Feed</label>
+          <button type="button" class="btn pri" onclick="runExecutionGuard('revrec')">Reconcile HU &amp; Clear FLO</button>
+        </div>
+        <pre class="out" id="rr-eval-out">$25M RevRec Cleanup ($10M SCD Central + $15M DC Ops) + FLO Early Routing ($2.2M benefit): clears STAGED_NOT_LOADED &amp; Temp HUs pre-departure.</pre>
+      </div>
+      <div class="card">
+        <h2>Live WM (TX03) &amp; EWM (GA02) Handling Unit Exception Queue</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>HU ID</th><th>Site / Mode</th><th>State</th><th>Order / Route</th><th>Rev Impact</th><th>Blocker</th></tr></thead><tbody id="hu-tbody"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="t-graph" class="pane">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Deep Framework &amp; Katz/Shapley Graph Network Shock Attribution <span class="pill pill-info">FLOW-7 &bull; Zero Mandates</span></h2>
+        <div class="row" style="margin-bottom:8px;">
+          <select id="ga-origin" class="inp">
+            <option value="KIT-FLEX-TX03">KIT-FLEX-TX03 (Cross-Plant FlexLogic)</option>
+            <option value="SUP-TIER2-RESIN">SUP-TIER2-RESIN (Sub-Tier Disruption)</option>
+            <option value="IFC-LAX-POPPY">IFC-LAX-POPPY (IFC X-Dock &amp; Chino)</option>
+            <option value="PROMO-R52-265M">PROMO-R52-265M ($265M Spoke Promo)</option>
+            <option value="EXEC-JENNIFER-BR024">EXEC-JENNIFER-BR024 (4-Wall Voice / STO ForK)</option>
+          </select>
+          <label style="font-size:11.5px;">Shock/Intervention %:<input id="ga-shock" class="inp" type="number" value="25" style="width:65px;margin-left:4px;"></label>
+          <label style="font-size:11.5px;">Damping &alpha;:<input id="ga-alpha" class="inp" type="number" step="0.02" min="0.1" max="0.95" value="0.78" style="width:65px;margin-left:4px;"></label>
+          <button type="button" class="btn pri" onclick="runGraphAttribution()">Compute Graph Attribution &amp; Synthesize Capabilities</button>
+        </div>
+        <pre class="out" id="ga-eval-out">Click Compute Graph Attribution to run multi-hop Katz propagation, Shapley systemic attribution (&phi;i), and edge shadow pricing (&lambda;e = &part;V/&part;ce).</pre>
+      </div>
+      <div class="card">
+        <h2>Autonomous Emergent Holon Capability Synthesizer (4 Next-Order Capabilities)</h2>
+        <div class="tbl-wrap"><table><thead><tr><th>Capability ID</th><th>Emergent Target Problem</th><th>Value ($M/yr)</th><th>Spec</th></tr></thead><tbody id="syn-tbody"></tbody></table></div>
+        <pre class="out" id="syn-spec-out" style="margin-top:8px;">Click Preview holon.json Spec on any synthesized capability to inspect its deployable Holon Hub manifest.</pre>
+      </div>
+    </div>
+    <div class="card">
+      <h2>10-Node Causal Supply Chain Hypergraph &mdash; Direct Value vs. Graph-Attributed Systemic Value (&phi;i)</h2>
+      <div class="tbl-wrap"><table><thead><tr><th>Node ID</th><th>Causal Network Domain</th><th>Direct ($M)</th><th>Systemic &phi;i ($M)</th><th>Multiplier</th><th>OTIF Impact (bps)</th></tr></thead><tbody id="ga-tbody"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+  var S = window.__SCP_INTERNALIZED_STATE__ || {};
+  var API = (location.protocol==='http:'||location.protocol==='https:') ? '' : 'http://127.0.0.1:8900';
+
+  window.showTab = function(id, btn) {
+    document.querySelectorAll('.pane').forEach(function(p){ p.classList.remove('active'); });
+    document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+    document.getElementById(id).classList.add('active');
+    if (btn) btn.classList.add('active');
+  };
+
+  function render() {
+    var ns = S.northStarFy30 || {};
+    var ana = S.fy27Anaplan || {};
+    document.getElementById('north-star-kpis').innerHTML = [
+      ['FY30 Sales North Star', '$' + (ns.salesBillions||12.5) + 'B', 'Enterprise target'],
+      ['Service North Star', (ns.inStockPct||95) + '% / ' + (ns.scOtifPct||95) + '%', 'In-Stock / SC OTIF'],
+      ['Expense & Turns', (ns.scExpensePct||12) + '% / ' + (ns.turns||5.5) + 'x', 'SC Exp % / Turns'],
+      ['Next-Day Fleet TAM', (ns.nextDayFleetTamPct||90) + '%+', 'Living Space TAM'],
+      ['FY27 Anaplan CapEx', '$' + (ana.totalCapexMillions||81.48) + 'M', 'OpEx $' + (ana.totalOpexMillions||22.90) + 'M']
+    ].map(function(k){
+      return '<div class="kpi"><div class="kpi-lbl">'+k[0]+'</div><div class="kpi-val">'+k[1]+'</div><div class="kpi-sub">'+k[2]+'</div></div>';
+    }).join('');
+
+    document.getElementById('anaplan-tbody').innerHTML = (ana.buckets||[]).map(function(b){
+      return '<tr><td><strong>'+b.area+'</strong></td><td>$'+b.capexM+'M</td><td>$'+b.opexM+'M</td><td>$'+b.benefitM+'M</td><td><span class="pill pill-info">'+b.status+'</span></td></tr>';
+    }).join('');
+    document.getElementById('io-tbody').innerHTML = (S.fy26FundedIOs||[]).map(function(x){
+      return '<tr><td><code>'+x.io+'</code></td><td>'+x.program+'</td><td>$'+x.plannedM+'M</td><td>$'+x.availableM+'M</td></tr>';
+    }).join('');
+    document.getElementById('hubzones-tbody').innerHTML = (S.hubZones||[]).map(function(h){
+      return '<tr><td><strong>'+h.zone+'</strong></td><td>$'+h.opportunityM+'M</td><td>'+h.lanes+'</td><td>'+h.sampleLane+'</td><td><span class="pill pill-info">'+h.status+'</span></td></tr>';
+    }).join('');
+    document.getElementById('spokes-tbody').innerHTML = (S.unapprovedSpokes||[]).map(function(s){
+      return '<tr><td><strong>'+s.dc+'</strong></td><td>'+s.name+'</td><td>'+s.skus.toLocaleString()+'</td><td>$'+s.r52SalesM+'M</td><td>'+s.cube.toLocaleString()+'</td></tr>';
+    }).join('');
+    document.getElementById('kbd-tbody').innerHTML = (S.plantKbds||[]).map(function(k){
+      return '<tr><td><strong>'+k.plant+'</strong></td><td>'+k.hub+'</td><td><span class="pill pill-warn">'+k.status+'</span></td><td>'+k.issues+'</td></tr>';
+    }).join('');
+    document.getElementById('brd-tbody').innerHTML = (S.jenniferBrds||[]).map(function(b){
+      return '<tr><td><strong>'+b.id+'</strong></td><td>'+b.cap+'</td><td>'+b.phase+'</td><td><span class="pill pill-ok">'+b.prio+'</span></td></tr>';
+    }).join('');
+    document.getElementById('hu-tbody').innerHTML = (S.handlingUnits||[]).map(function(h){
+      return '<tr><td><code>'+h.hu+'</code></td><td>'+h.site+'</td><td><span class="pill '+(h.state==='STAGED_NOT_LOADED'?'pill-bad':'pill-warn')+'">'+h.state+'</span></td><td>'+h.order+'</td><td>$'+h.revUsd.toLocaleString()+'</td><td>'+h.blocker+'</td></tr>';
+    }).join('');
+    renderGraphAttribution(S.lastGraphAttribution || computeLocalGraph('KIT-FLEX-TX03', 25, 0.78));
+  }
+
+  function computeLocalGraph(origin, shockPct, alpha) {
+    var nodes = S.graphNodes || [];
+    var edges = S.graphEdges || [];
+    var reach = {};
+    nodes.forEach(function(n){ reach[n.id] = n.id === origin ? 1.0 : 0.0; });
+    for (var h=0; h<nodes.length; h++) {
+      edges.forEach(function(e){
+        var cand = (reach[e.from]||0) * e.weight * alpha;
+        if (cand > (reach[e.to]||0)) reach[e.to] = cand;
+      });
+    }
+    var sys = {};
+    nodes.forEach(function(n){ sys[n.id] = n.directM; });
+    for (var k=0; k<nodes.length; k++) {
+      nodes.forEach(function(n){
+        var cSum = edges.filter(function(e){ return e.from===n.id; }).reduce(function(a,e){ return a + e.weight*alpha*(sys[e.to]||0); }, 0);
+        sys[n.id] = Number((n.directM + cSum).toFixed(2));
+      });
+    }
+    var scale = Math.max(0.05, Number(shockPct||25)/25);
+    var rows = nodes.map(function(n){
+      var amp = Number((sys[n.id] / Math.max(0.1, n.directM)).toFixed(2));
+      var rch = Number((reach[n.id]||0).toFixed(4));
+      return { nodeId:n.id, label:n.label, directValueM:n.directM, attributedSystemicValueM:sys[n.id], amplificationFactor:amp, reachFromOrigin:rch, otifImpactBps:Number((n.otifBps*(0.35+0.65*rch)*scale).toFixed(1)) };
+    });
+    var syns = [
+      { capabilityId:'scn.subtier-contagion-shield', targetProblem:'Tier-2 disruptions compounding into 8W/20W UHI & stockouts', projectedAnnualValueM:14.8, otifProtectedBps:185, mandatesRequired:0, contractDraft:{ holon:'x_sc_portfolio', capability:'scn.subtier-contagion-shield', trigger:'3-hop Katz > 2.0x', action:'subtier.contagion.reroute' } },
+      { capabilityId:'scn.working-capital-otif-frontier', targetProblem:'5.5x Turns / UHI cube reduction fighting 95% OTIF & Promo WOS', projectedAnnualValueM:21.4, otifProtectedBps:165, mandatesRequired:0, contractDraft:{ holon:'x_sc_portfolio', capability:'scn.working-capital-otif-frontier', trigger:'UHI <-> Promo Pareto', action:'portfolio.hub.optimize' } },
+      { capabilityId:'scn.autonomous-backhaul-symbiosis', targetProblem:'Empty milk-run backhauls & 54% linehaul utilization pre-promo', projectedAnnualValueM:9.6, otifProtectedBps:95, mandatesRequired:0, contractDraft:{ holon:'x_sc_portfolio', capability:'scn.autonomous-backhaul-symbiosis', trigger:'LH-5CAMPUS <-> Relay 0.5x', action:'sveedly.route.compute' } },
+      { capabilityId:'scn.self-healing-erp-digital-twin', targetProblem:'Phantom QOH, STAGED_NOT_LOADED RevRec locks & BR-024 duplicates', projectedAnnualValueM:27.2, otifProtectedBps:140, mandatesRequired:0, contractDraft:{ holon:'x_sc_portfolio', capability:'scn.self-healing-erp-digital-twin', trigger:'BR-024 + RevRec HU Graph', action:'portfolio.execution.guard' } }
+    ];
+    var origRow = rows.filter(function(r){ return r.nodeId===origin; })[0] || rows[0] || {};
+    return {
+      ok:true, originNode:origin, shockPct:shockPct, dampingAlpha:alpha,
+      originAmplificationFactor: origRow.amplificationFactor || 0,
+      originSystemicValueM: origRow.attributedSystemicValueM || 0,
+      keystoneBottleneckEdge: 'KIT-FLEX-TX03->PLANT-IL31-TX77',
+      keystoneShadowPriceM: 18.4,
+      nodeAttributions: rows, synthesizedCapabilities: syns, mandatesRequired: 0
+    };
+  }
+
+  function renderGraphAttribution(res) {
+    if (!res) return;
+    window.__SCP_LAST_GRAPH__ = res;
+    document.getElementById('ga-tbody').innerHTML = (res.nodeAttributions||[]).map(function(a){
+      return '<tr><td><code>'+a.nodeId+'</code></td><td>'+a.label+'</td><td>$'+a.directValueM+'M</td><td><strong>$'+a.attributedSystemicValueM+'M</strong></td><td><span class="pill '+(a.amplificationFactor>=3?'pill-bad':(a.amplificationFactor>=2?'pill-warn':'pill-info'))+'">'+a.amplificationFactor+'x</span></td><td>+'+a.otifImpactBps+' bps</td></tr>';
+    }).join('');
+    document.getElementById('syn-tbody').innerHTML = (res.synthesizedCapabilities||[]).map(function(s){
+      return '<tr><td><code>'+s.capabilityId+'</code></td><td>'+s.targetProblem+'</td><td><strong>$'+s.projectedAnnualValueM+'M</strong></td><td><button type="button" class="btn" onclick="previewSynthesizedHolon(\''+s.capabilityId+'\')">Preview Spec</button></td></tr>';
+    }).join('');
+  }
+
+  window.previewSynthesizedHolon = function(capId) {
+    var res = window.__SCP_LAST_GRAPH__ || computeLocalGraph('KIT-FLEX-TX03', 25, 0.78);
+    var hit = (res.synthesizedCapabilities||[]).filter(function(x){ return x.capabilityId===capId; })[0];
+    document.getElementById('syn-spec-out').textContent = JSON.stringify(hit || {}, null, 2);
+  };
+
+  window.runGraphAttribution = async function() {
+    var payload = {
+      originNode: document.getElementById('ga-origin').value,
+      shockPct: Number(document.getElementById('ga-shock').value || 25),
+      dampingAlpha: Number(document.getElementById('ga-alpha').value || 0.78)
+    };
+    var out = document.getElementById('ga-eval-out');
+    try {
+      var r = await fetch(API + '/api/v1/osq/portfolio/graph-attribution', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      var j = await r.json();
+      var res = j.relational ? j.relational.lastGraphAttribution : j;
+      renderGraphAttribution(res);
+      out.textContent = JSON.stringify({ ok:res.ok, originNode:res.originNode, originAmplificationFactor:res.originAmplificationFactor, originSystemicValueM:res.originSystemicValueM, keystoneBottleneckEdge:res.keystoneBottleneckEdge, keystoneShadowPriceM:res.keystoneShadowPriceM, synthesizedCount:(res.synthesizedCapabilities||[]).length, mandatesRequired:0 }, null, 2);
+    } catch(e) {
+      var loc = computeLocalGraph(payload.originNode, payload.shockPct, payload.dampingAlpha);
+      loc.offline = true;
+      renderGraphAttribution(loc);
+      out.textContent = JSON.stringify({ offline:true, originNode:loc.originNode, originAmplificationFactor:loc.originAmplificationFactor, originSystemicValueM:loc.originSystemicValueM, keystoneBottleneckEdge:loc.keystoneBottleneckEdge, mandatesRequired:0 }, null, 2);
+    }
+  };
+
+  window.runHubOptimize = async function() {
+    var payload = {
+      lane: document.getElementById('hub-lane').value,
+      spokeWos: Number(document.getElementById('hub-wos').value || 0),
+      baselineUtilPct: Number(document.getElementById('hub-util').value || 54),
+      poCut: document.getElementById('hub-po').checked,
+      binSlotted: document.getElementById('hub-bin').checked,
+      uhiCube: Number(document.getElementById('uhi-cube').value || 507000),
+      trailersCount: Number(document.getElementById('uhi-trailers').value || 190)
+    };
+    var out = document.getElementById('hub-eval-out');
+    try {
+      var r = await fetch(API + '/api/v1/osq/portfolio/hub-optimize', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      var j = await r.json();
+      out.textContent = JSON.stringify(j.relational ? j.relational.lastHubOptimization : j, null, 2);
+    } catch(e) {
+      var ready = payload.spokeWos >= 4 && payload.poCut && payload.binSlotted;
+      out.textContent = JSON.stringify({ offline:true, lane:payload.lane, disposition: ready?'READY_FOR_CONSOLIDATION':'HOLD_PENDING_PROMO_CRITICAL_MASS', trailerAvoidanceUsd: payload.trailersCount*24000, mandatesRequired:0 }, null, 2);
+    }
+  };
+
+  window.runPlantCutover = async function() {
+    var payload = {
+      plantId: document.getElementById('kbd-plant').value,
+      kittingMode: document.getElementById('kbd-kitmode').value,
+      mixedPo515Cleared: document.getElementById('kbd-515').checked,
+      altFlexBackorderEnabled: document.getElementById('kbd-altflex').checked,
+      edi214HubConfigured: document.getElementById('kbd-edi214').checked,
+      carrierSmokePassed: document.getElementById('kbd-edi214').checked
+    };
+    var out = document.getElementById('kbd-eval-out');
+    try {
+      var r = await fetch(API + '/api/v1/osq/portfolio/plant-cutover', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      var j = await r.json();
+      out.textContent = JSON.stringify(j.relational ? j.relational.lastPlantCutoverEval : j, null, 2);
+    } catch(e) {
+      out.textContent = JSON.stringify({ offline:true, plantId:payload.plantId, kittingMode:payload.kittingMode, mandatesRequired:0 }, null, 2);
+    }
+  };
+
+  window.runUhiWalk = async function() {
+    var cube = Number(document.getElementById('uhi-cube').value || 507000);
+    var rate = Math.max(1, Number(document.getElementById('uhi-rate').value || 18500));
+    var tr = Number(document.getElementById('uhi-trailers').value || 190);
+    await window.runHubOptimize();
+    document.getElementById('uhi-eval-out').textContent = JSON.stringify({
+      ca20OverstockCube: cube, weeklyDrawdownCube: rate, weeksToTargetClearance: Math.ceil(cube/rate),
+      deepStorageTrailersAvoided: tr, annualTrailerCostAvoidanceUsd: tr*24000, mandatesRequired: 0
+    }, null, 2);
+  };
+
+  window.runExecutionGuard = async function(mode) {
+    var picks = (document.getElementById('fw-picks').value || '').split(',').map(function(x){return x.trim();}).filter(Boolean);
+    var payload = {
+      mode: mode,
+      sessionId: document.getElementById('fw-sess').value,
+      pickIds: picks,
+      alreadyConfirmedPickIds: picks,
+      stoAgeDays: Number(document.getElementById('fw-sto-age').value || 22),
+      maxStoAgeDays: 14,
+      ifcVarianceUnits: Number(document.getElementById('fw-ifc-var').value || 14),
+      huId: document.getElementById('rr-hu').value,
+      tempHuOpenCount: Number(document.getElementById('rr-temphu').value || 0),
+      serialMaskedReady: document.getElementById('rr-sn').checked,
+      descartesHuFeed: document.getElementById('rr-descartes').checked
+    };
+    var out = document.getElementById(mode==='revrec' ? 'rr-eval-out' : 'fw-eval-out');
+    try {
+      var r = await fetch(API + '/api/v1/osq/portfolio/execution-guard', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      var j = await r.json();
+      out.textContent = JSON.stringify(j.relational ? j.relational.lastExecutionGuard : j, null, 2);
+    } catch(e) {
+      out.textContent = JSON.stringify({ offline:true, duplicatePickPrevented:true, stoDisposition: payload.stoAgeDays>14?'KILL_AND_REALLOCATE':'ACTIVE', mandatesRequired:0 }, null, 2);
+    }
+  };
+
+  window.savePortfolioOfflineHtmlSnapshot = function() {
+    var clone = document.documentElement.cloneNode(true);
+    var tag = clone.querySelector('#scp-internalized-blobs');
+    if (tag) tag.textContent = '\n/*__INTERNALIZED_STATE_START__*/window.__SCP_INTERNALIZED_STATE__=' + JSON.stringify(S) + ';/*__INTERNALIZED_STATE_END__*/\n';
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type:'text/html;charset=utf-8' }));
+    a.download = 'HDS_SC_Portfolio_Holon_Snapshot_' + new Date().toISOString().slice(0,10) + '.html';
+    a.click();
+  };
+
+  async function hydrate() {
+    try {
+      var r = await fetch(API + '/api/v1/hubcore/portfolio/summary');
+      if (r.ok) {
+        var j = await r.json();
+        if (j && j.portfolio) Object.assign(S, j.portfolio);
+        document.getElementById('conn-pill').textContent = 'Live HolonHubLive Connected';
+        document.getElementById('conn-pill').className = 'pill pill-ok';
+        document.getElementById('rev-pill').textContent = 'Rev ' + (j.revision || 1);
+      }
+    } catch(e) {
+      document.getElementById('conn-pill').textContent = 'Offline Snapshot Mode';
+    }
+    render();
+  }
+  render();
+  hydrate();
+})();
+</script>
+</body>
+</html>

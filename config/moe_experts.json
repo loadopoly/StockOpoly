@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "architecture": "Sparse Mixture-of-Experts (MoE) Autonomous Tool-Forging Agent (SharePoint MCP + Desktop Commander MCP + M365 Copilot BizChat)",
   "routerPolicy": {
     "maxConcurrentExperts": 3,
@@ -24,7 +24,12 @@
         "deepmap",
         "hubcore",
         "agent365",
-        "calendar"
+        "calendar",
+        "body_directive",
+        "pathway bifurcation",
+        "receiving quarantine",
+        "bin drift",
+        "shift digest"
       ],
       "ownedTools": [
         "sp_list_connections",
@@ -151,7 +156,10 @@
         "audit",
         "security",
         "validate",
-        "approve"
+        "approve",
+        "outbox relay",
+        "route policy",
+        "closed loop reuptake"
       ],
       "ownedTools": [
         "moe_list_forged_tools",

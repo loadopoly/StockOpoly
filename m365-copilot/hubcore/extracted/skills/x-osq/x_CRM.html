@@ -209,6 +209,11 @@
         <option value="RP Ops Planner|Supply Chain Planner">RP Ops Planner (x_OSQ)</option>
       </select>
       <a class="btn" href="/suite">Suite Home</a>
+      <a class="btn" href="/slot" target="_blank" rel="noopener">Slotting (/slot)</a>
+      <a class="btn" href="/portfolio" target="_blank" rel="noopener">SC Portfolio (/portfolio)</a>
+      <button type="button" class="btn" style="border-color:rgba(56,189,248,0.5);color:#7dd3fc;" onclick="window.openSveedlyInternalizedStudio && window.openSveedlyInternalizedStudio('sveedly')">&#127758; Sveedly 3D GIS</button>
+      <button type="button" class="btn" style="border-color:rgba(16,185,129,0.5);color:#6ee7b7;" onclick="window.openSveedlyInternalizedStudio && window.openSveedlyInternalizedStudio('pcat')">&#128202; PCAT &amp; SQL v2</button>
+      <button type="button" class="btn" onclick="window.saveInternalizedOfflineHtmlSnapshot && window.saveInternalizedOfflineHtmlSnapshot()">&#128190; Save Offline HTML</button>
       <a class="btn btn-primary" href="/" target="_blank" rel="noopener">Open x_OSQ Engine (/)</a>
     </div>
   </header>
@@ -2075,6 +2080,12 @@
       title: 'Unified Physical Marketplace & Weighted Dijkstra',
       badge: 'TX03/TX77 North Star',
       when: 'Prohibits virtual warehouses (TX03-in-TX77), queries direct SAP API time-phased QOH (Snowflake analytics-only), and runs Weighted Greedy Dijkstra + 2σ/3σ stockout guardrails.'
+    },
+    {
+      id: 'TX03_TX77_TXK7_DAKIT_BRIDGE',
+      title: 'Dallas TX03/TX77 TXK7 DA KIT Bridge & First-Pick',
+      badge: 'Dec 2 On-Site + Snowflake',
+      when: 'Enforces SAP Shipping Point TXK7 / Route DA KIT (4d LT, up to 2 split deliveries, NO Virtual Locations), DC A First-Pick (TX03 0-9 before TX77 A-Z), GAP-05 UOM, GAP-15 Exact Pick, and Custom Blinds CB-01..06.'
     }
   ];
 
@@ -2088,6 +2099,13 @@
       if (def.fulfillmentAndKitting.dailyZstockNegativeReview === undefined) def.fulfillmentAndKitting.dailyZstockNegativeReview = true;
       if (def.fulfillmentAndKitting.outboundPrintDateValidation === undefined) def.fulfillmentAndKitting.outboundPrintDateValidation = true;
       if (def.fulfillmentAndKitting.unifiedMarketplaceDijkstra === undefined) def.fulfillmentAndKitting.unifiedMarketplaceDijkstra = true;
+      if (def.fulfillmentAndKitting.txk7DakitBridgeEnabled === undefined) def.fulfillmentAndKitting.txk7DakitBridgeEnabled = true;
+      if (def.fulfillmentAndKitting.dcAFirstPickGovernance === undefined) def.fulfillmentAndKitting.dcAFirstPickGovernance = true;
+      if (def.fulfillmentAndKitting.excludeInterimStorageTypes851_916_500 === undefined) def.fulfillmentAndKitting.excludeInterimStorageTypes851_916_500 = true;
+      if (def.fulfillmentAndKitting.exactDirectedPickNoOverpick === undefined) def.fulfillmentAndKitting.exactDirectedPickNoOverpick = true;
+      if (def.fulfillmentAndKitting.requireUomDescriptionChildBins === undefined) def.fulfillmentAndKitting.requireUomDescriptionChildBins = true;
+      if (def.fulfillmentAndKitting.requireBlindsPreStagingToGate === undefined) def.fulfillmentAndKitting.requireBlindsPreStagingToGate = true;
+      if (def.fulfillmentAndKitting.enforceKittingLl01RedlineAndMarriageBucket === undefined) def.fulfillmentAndKitting.enforceKittingLl01RedlineAndMarriageBucket = true;
     }
     if (!STATE.R.heuristicsConfig) {
       STATE.R.heuristicsConfig = JSON.parse(JSON.stringify(def));
@@ -2095,7 +2113,12 @@
     var hc = STATE.R.heuristicsConfig;
     hc.slaAndTiming = Object.assign({ alertWindowDays: 10, csrEarlyNoticeDays: 5, expediteSurgeWeight: 0.35 }, def.slaAndTiming, hc.slaAndTiming || {});
     hc.organizationAndMigration = Object.assign({}, def.organizationAndMigration, hc.organizationAndMigration || {}, { virtualWarehousesAllowed: false, snowflakeRole: 'analytical-export-only', directSapApiTimePhased: true });
-    hc.fulfillmentAndKitting = Object.assign({ unifiedMarketplaceDijkstra: true, modularBomFlattening: true, sameDayStoDupGuard: true, ifrAutoPoEnabled: true }, def.fulfillmentAndKitting, hc.fulfillmentAndKitting || {});
+    hc.fulfillmentAndKitting = Object.assign({
+      unifiedMarketplaceDijkstra: true, modularBomFlattening: true, sameDayStoDupGuard: true, ifrAutoPoEnabled: true,
+      txk7DakitBridgeEnabled: true, dcAFirstPickGovernance: true, excludeInterimStorageTypes851_916_500: true,
+      exactDirectedPickNoOverpick: true, requireUomDescriptionChildBins: true, requireBlindsPreStagingToGate: true,
+      enforceKittingLl01RedlineAndMarriageBucket: true
+    }, def.fulfillmentAndKitting, hc.fulfillmentAndKitting || {});
     hc.forecastAndScb = Object.assign({}, def.forecastAndScb, hc.forecastAndScb || {});
     if (!Array.isArray(hc.kittingDcNetwork) || !hc.kittingDcNetwork.length) hc.kittingDcNetwork = def.kittingDcNetwork;
     return hc;
@@ -2107,15 +2130,18 @@
     }
     return {
       domain: 'flex_logic_kitting',
-      sites: ['TX03', 'TX77 (verify TX07)', 'NJ22', 'GA02'],
-      systems: ['SAP', 'SupplyWorks', 'OSQ', 'RPA'],
-      boundedContexts: ['order_entry', 'inventory_validation', 'availability_execution', 'kit_consolidation', 'flex_decisioning', 'peel_orchestration', 'unit_tracking', 'zstock_governance', 'shipment_coordination', 'customer_notification'],
-      entities: ['Plant', 'Order', 'Quote', 'FloorPlan', 'Kit', 'ParentSKU', 'ComponentSKU', 'UnitAllocation', 'InventoryPosition', 'ATPResult', 'CO09Position', 'ZSTOCKReport', 'AvailabilityCheck', 'FlexDecision', 'PeelEvent', 'CrossShipEvent', 'ShipmentEvent', 'NotificationEvent', 'ExceptionCase'],
-      holons: ['order-intake-floorplan', 'inventory-availability', 'kit-eligibility', 'flex-decision', 'consolidation', 'peel-and-crossship', 'unit-allocation', 'zstock-protection', 'shipment-coordination', 'customer-notification', 'exception-management'],
+      version: '2.6.0',
+      sites: ['TX03 (Flower Mound WM DA1)', 'TX77 (Mountain Creek F00/R00/S00)', 'TXK7 (Systemic Kit Shipping Point)', 'CA20/CA25', 'IL30/IL31', 'GA02/GA07', 'NJ22'],
+      systems: ['SAP (Direct API + TXK7/DA KIT)', 'SupplyWorks', 'HolonHubLive (x_OSQ v2.6.0)', 'Stockopoly x_SLOT (:8181)', 'HubCore (:8000 Relay)', 'Stockopoly (:8181 ENU)', 'QUIPU', 'Rust RFID', 'M365 Teams', 'Snowflake (Analytics Only)'],
+      boundedContexts: ['quote_management', 'order_entry', 'kit_configuration', 'inventory_validation', 'kit_eligibility', 'flex_decisioning', 'consolidation', 'shipment_coordination', 'customer_notification', 'exception_management', 'pathway_bifurcation', 'return_quarantine_governance', 'dc_first_pick_governance', 'custom_blinds_marriage_staging'],
+      entities: ['Plant', 'Quote', 'SalesOrder', 'FloorPlan', 'Kit', 'ParentSKU', 'ComponentSKU', 'UnitAllocation', 'AvailabilityCheck', 'InventoryPosition', 'ATPResult', 'CO09Result', 'ZStockResult', 'FlexDecision', 'PeelEvent', 'CrossShipEvent', 'ConsolidationEvent', 'ShipmentEvent', 'NotificationEvent', 'ExceptionCase', 'SpatialAnchor', 'RfidTransitLeg', 'OutboxRelayEvent', 'PathwayClassification', 'ReturnQuarantineCase', 'ShippingPointTXK7', 'RouteDAKIT', 'ChildBinAllocation', 'ShadowLedgerEntry', 'CustomBlindMarriageBucket'],
+      holons: ['quote_conversion', 'kit_configuration', 'inventory_availability', 'kit_eligibility', 'flex_decision', 'consolidation', 'delivery_commitment', 'inventory_monitoring', 'outbound_validation', 'shipment_coordination', 'customer_notification', 'pathway_bifurcation', 'efferent_directives', 'return_quarantine_governance', 'dc_first_pick_priority', 'shadow_pick_ledger_governance'],
       codeDiscoveryTargets: [
-        { owner: 'Jeff McGraw', area: 'SAP Integrations & CO09/ZSTOCK Reports' },
-        { owner: 'Jeff McGraw', area: 'Plant Assignment & Legacy SupplyWorks Logic' },
-        { owner: 'James Miller / DC Ops', area: '9-Step Kitting SOP & Golden Rule' }
+        { owner: 'Jeff McGraw', area: 'CD-01..16 SAP TXK7/DA KIT Split Delivery & ZSTOCK/CO09' },
+        { owner: 'TX77 On-Site Ops', area: 'GAP-05 UOM/Child Bins + GAP-15 Exact Directed Pick Guard' },
+        { owner: 'James Miller / DC Ops', area: '9-Step Kitting SOP, LL01 Red-Line & Blinds CB-01..06' },
+        { owner: 'Snowflake 1,841-SKU Audit', area: '98.11% MRO vs 1.89% Kit & -17.84 pts Line OTIF Drop' },
+        { owner: 'HolonHubLive v2.6', area: 'x_DC_Pick_Priority (TX03 0-9 -> TX77 A-Z) & Stockopoly x_SLOT :8181' }
       ]
     };
   }
@@ -2156,6 +2182,17 @@
       ful.unifiedMarketplaceDijkstra = true; ful.expandKitToDcStockedSkus = true; ful.trueFloorAtpExclude916AndPastDuePo = true;
       ful.dcLaborCapacityMaxPct = 85; ful.modularBomFlattening = true; ful.sameDayStoDupGuard = true; ful.ifrAutoPoEnabled = true;
       scb.forecastTimePhasingMode = 'FRONT_LOAD_FIRST_MONDAY'; scb.scbEoqServiceLevelPct = 97.5; scb.scbLeadTimeSurvivalQuantile = 'p95';
+    } else if (presetId === 'TX03_TX77_TXK7_DAKIT_BRIDGE') {
+      sla.immediateCheckHorizonDays = 10; sla.scheduledRecheckLeadDays = 6; sla.standardKittingLeadDays = 4; sla.linehaulTransitSlaDays = 1;
+      sla.creditHoldAutoShiftRdd = true; sla.holdPeeledLinesToRdd = true;
+      org.defaultOrgProfile = 'DALLAS_CAMPUS_TXK7_BRIDGE'; org.salesAreaRouting = 'SALES_AREA_20_UNIFIED';
+      org.virtualWarehousesAllowed = false; org.snowflakeRole = 'analytical-export-only';
+      ful.defaultFulfillmentMode = 'RP_KITTED_ZPIR'; ful.peelOffRoutingMode = 'CONSOLIDATE_LINEHAUL_FIRST';
+      ful.txk7DakitBridgeEnabled = true; ful.dcAFirstPickGovernance = true; ful.excludeInterimStorageTypes851_916_500 = true;
+      ful.exactDirectedPickNoOverpick = true; ful.requireUomDescriptionChildBins = true; ful.requireBlindsPreStagingToGate = true;
+      ful.enforceKittingLl01RedlineAndMarriageBucket = true; ful.dcLaborCapacityMaxPct = 90;
+      ful.expandKitToDcStockedSkus = true; ful.trueFloorAtpExclude916AndPastDuePo = true;
+      scb.forecastTimePhasingMode = 'FRONT_LOAD_FIRST_MONDAY'; scb.scbEoqServiceLevelPct = 95.0; scb.scbLeadTimeSurvivalQuantile = 'p90';
     }
   }
 
@@ -2490,7 +2527,10 @@
         makeSwitch('Exclude Hazmat, Doors/Oversized & Discontinued (BA)', 'Blocks Hazmat (531442/ORM-D), oversized doors, and BA stop-replenishment (#544/#555) from kits.', ful.excludeHazmatFromKit && ful.excludeOversizedFragileDoors, function (v) { ful.excludeHazmatFromKit = v; ful.excludeOversizedFragileDoors = v; ful.excludeStopReplenishmentBA = v; }),
         makeSwitch('Auto-Strip 5-Digit Special Orders (ZTAS) + CG-06 Arrival Gate', 'Fires factory-direct POs Day 0 without kit wait; requires spoke trailer arrival confirmation before routing.', ful.autoStripFactoryDirectZtas && ful.requireSpokeArrivalBeforeRoute, function (v) { ful.autoStripFactoryDirectZtas = v; ful.requireSpokeArrivalBeforeRoute = v; }),
         makeSwitch('Slide Step 8 Golden Rule: Protect Future Kits From Today Shortage', 'If expected incoming replenishment arrives within Kit Commit Horizon, hold & preserve future kit intact.', ful.protectFutureKitsFromTodayShortage !== false, function (v) { ful.protectFutureKitsFromTodayShortage = v; }),
-        makeSwitch('Daily ZSTOCK Negative Review + Step 7 Save/Reopen Unit # + Step 9 Outbound Validation', 'Enforces Steps 7-9 DC operational safeguards before outbound wave printing.', ful.dailyZstockNegativeReview !== false && ful.outboundPrintDateValidation !== false, function (v) { ful.dailyZstockNegativeReview = v; ful.outboundPrintDateValidation = v; ful.requireSaveReopenUnitNumber = v; })
+        makeSwitch('Daily ZSTOCK Negative Review + Step 7 Save/Reopen Unit # + Step 9 Outbound Validation', 'Enforces Steps 7-9 DC operational safeguards before outbound wave printing.', ful.dailyZstockNegativeReview !== false && ful.outboundPrintDateValidation !== false, function (v) { ful.dailyZstockNegativeReview = v; ful.outboundPrintDateValidation = v; ful.requireSaveReopenUnitNumber = v; }),
+        makeSwitch('Segment 3 Bridge: Shipping Point TXK7 & Route DA KIT (4d LT, Max 2 Deliveries)', 'Replaces Virtual Kitting Locations with SAP QA systemic line-haul routing (TX3K+TXK7) and TAKTC hook.', ful.txk7DakitBridgeEnabled !== false, function (v) { ful.txk7DakitBridgeEnabled = v; }),
+        makeSwitch('x_DC_Pick_Priority: DC A First-Pick (TX03 0-9 -> TX77 A-Z) & Interim Exclusion', 'Prioritizes TX03 DA1 bins before TX77 alpha bins; excludes interim 851/916/920/923/999/500-502.', ful.dcAFirstPickGovernance !== false && ful.excludeInterimStorageTypes851_916_500 !== false, function (v) { ful.dcAFirstPickGovernance = v; ful.excludeInterimStorageTypes851_916_500 = v; }),
+        makeSwitch('GAP-05 Mandatory UOM/Child Bins + GAP-15 Exact Pick + Blinds CB-01..06 & LL01', 'Blocks unallocated overpicking (30v25/50v2) & missing UOM, enforces pre-staging & LL01 red-line.', ful.exactDirectedPickNoOverpick !== false && ful.requireUomDescriptionChildBins !== false, function (v) { ful.exactDirectedPickNoOverpick = v; ful.requireUomDescriptionChildBins = v; ful.requireBlindsPreStagingToGate = v; ful.enforceKittingLl01RedlineAndMarriageBucket = v; })
       )
     ));
 
@@ -2678,30 +2718,79 @@
         )
       ));
 
+      var ppEval = (STATE.R && STATE.R.lastCampusPickPriority) || null;
+      var shLedger = (STATE.R && STATE.R.campusShadowLedger) || [];
+      root.appendChild(h('div', { className: 'card', style: 'border-left:4px solid #0ea5e9;' },
+        h('div', { className: 'card-hdr' },
+          h('div', null,
+            h('span', { className: 'card-title', text: 'Dallas Dec 2 On-Site Intelligence, TXK7/DA KIT Bridge & x_DC_Pick_Priority / Stockopoly x_SLOT Shadow Ledger' }),
+            h('div', { className: 'brand-sub', text: 'NO Virtual Locations · SAP QA Shipping Point TXK7 / Route DA KIT (4d LT, Max 2 Deliveries) · 14:30 CST Cutoff · 01:00 CST SAP Flush' })
+          ),
+          h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' },
+            h('button', { className: 'btn btn-primary', text: 'Evaluate DC A First-Pick', onclick: function () { sendRelational('campus.pick_priority.evaluate', {}, 'Evaluated DC A First-Pick (TX03 0-9 -> TX77 A-Z) & Excluded Interim 851'); } }),
+            h('button', { className: 'btn', text: 'Confirm Shadow Pick (GAP-05/15)', onclick: function () { sendRelational('campus.shadow_pick.confirm', { sku: '337687', dc: 'TX03', bin: '617-62-D1', requestedQty: 2, pickedQty: 2, uom: 'EA', description: 'Raleigh Brushed Nkl 3 Piece Kit 24"', trailerNo: 'TRL-TX77-PM' }, 'Confirmed exact GAP-05/15 pick to Shadow Ledger'); } })
+          )
+        ),
+        h('div', { className: 'grid-kpi' },
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'Segment 3 Systemic Pivot' }), h('div', { className: 'kpi-val', text: 'TXK7 / Route DA KIT' }), h('div', { className: 'kpi-sub', text: '4d Kit LT · Up to 2 Split Deliveries (TX3K+TXK7) · Zero Virtual WH' })),
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'Snowflake 1,841-SKU Audit' }), h('div', { className: 'kpi-val', text: '98.11% MRO / 1.89% Kit' }), h('div', { className: 'kpi-sub', text: '-17.84 pts Line OTIF & -3.67 pts In-Full Drop · \$3.61M Cascade · 880 Risk SKUs' })),
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'Verified TX77 Scorecard' }), h('div', { className: 'kpi-val', text: '99.84% Bin · 94.8% InStock' }), h('div', { className: 'kpi-sub', text: '96.05% L.P.H. · 0.00 TRC/LTI · 1-3 FTL/day · Zero Reverse Logistics' })),
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'Shadow Ledger & First-Pick' }), h('div', { className: 'kpi-val', text: shLedger.length + ' Picks | ' + ((ppEval && ppEval.summary) ? (ppEval.summary.overrideCount + ' Overrides') : 'Ready') }), h('div', { className: 'kpi-sub', text: 'GAP-05 Child Bins + GAP-15 Exact Pick (30v25/50v2 Block) + Blinds CB-01..06' }))
+        )
+      ));
+
+      var specRes = (STATE.R && STATE.R.lastSpectrumResolution) || null;
+      var remLedger = (STATE.R && STATE.R.remnantBufferLedger) || [];
+      var activeRems = remLedger.filter(function (x) { return Number(x.availableRemnant || 0) > 0; });
+      root.appendChild(h('div', { className: 'card', style: 'border-left:4px solid #ec4899;' },
+        h('div', { className: 'card-hdr' },
+          h('div', null,
+            h('span', { className: 'card-title', text: 'FLOW-7 Cross-Organization Multi-Spectrum Adaptive Flow Engine (Zero Mandates)' }),
+            h('div', { className: 'brand-sub', text: 'Flows with ANY External Org Reality: Virtual Ring-Fencing · Case-Pack Remnant Capture & Auto-Drawdown · Blank-UOM Inference · Stale-Snapshot Decay · Dynamic Conjunctive Horizon' })
+          ),
+          h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' },
+            h('button', { className: 'btn btn-primary', text: '1. Resolve 3PL Virtual + 30v25 Case-Pack + Blank UOM', onclick: function () { sendRelational('spectrum.resolve', { archetype: 'EXTERNAL_3PL_VIRTUAL_POOL', sku: 'SKU-BLIND-CUSTOM', dc: 'TX77', uom: '', requestedQty: 25, pickedQty: 30, rawSystemicQoh: 120, virtualWarehousesPresent: true, virtualAllocatedUnbackedQty: 18, snapshotAgeHours: 12, hourlyMroBurnRate: 1.5, interimQty: 10, bomComponentCount: 12, avgComponentAvail: 0.948 }, 'FLOW-7 resolved 3PL Virtual Pool + captured 5 case-pack remnants (0 mandates)'); } }),
+            h('button', { className: 'btn', text: '2. Draw Down Remnants First (Req 10, Pick 5)', onclick: function () { sendRelational('spectrum.resolve', { archetype: 'CASE_PACK_REMNANT_MANUFACTURER', sku: 'SKU-BLIND-CUSTOM', dc: 'TX77', uom: 'EA', requestedQty: 10, pickedQty: 5, virtualWarehousesPresent: false, snapshotAgeHours: 2, bomComponentCount: 4, avgComponentAvail: 0.985 }, 'FLOW-7 drew down 5 captured remnants + 5 fresh pick = 10 fulfilled cleanly!'); } }),
+            h('button', { className: 'btn', text: '3. Zero-IT Stale CSV Distributor Flow', onclick: function () { sendRelational('spectrum.resolve', { archetype: 'ZERO_IT_SPREADSHEET_DISTRIBUTOR', governancePosture: 'PASSIVE_SHADOW_OBSERVER', sku: 'SKU-MRO-VALVE', uom: '', requestedQty: 12, pickedQty: 12, rawSystemicQoh: 80, virtualWarehousesPresent: false, snapshotAgeHours: 24, hourlyMroBurnRate: 1.0, interimQty: 4, bomComponentCount: 1, avgComponentAvail: 0.99 }, 'FLOW-7 resolved Zero-IT Distributor cleanly (staleness decay=-24u, UOM auto-inferred)'); } })
+          )
+        ),
+        h('div', { className: 'grid-kpi' },
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'Archetype & Mandates Req' }), h('div', { className: 'kpi-val', text: specRes ? (specRes.archetype + ' (0 Mandates)') : 'Ready (0 Mandates)' }), h('div', { className: 'kpi-sub', text: specRes ? ('Posture: ' + ((specRes.coordinates && specRes.coordinates.s7GovernancePosture) || 'HOMEOSTATIC_AUTO_COMPENSATE')) : 'Homeostatic Auto-Compensate Default' })),
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'True Conserved ATP' }), h('div', { className: 'kpi-val', text: specRes ? (specRes.effectiveTrueAtp + ' ' + specRes.resolvedUom + (specRes.uomInferred ? ' (Inferred)' : '')) : '120 - Virtual - Decay' }), h('div', { className: 'kpi-sub', text: specRes ? ('RingFence=-' + specRes.virtualRingFenceQty + ' | Decay=-' + specRes.stalenessDecayReserveQty + ' | Interim=-' + specRes.interimExcludedQty) : 'Supports virtual warehouses & stale SQL exports cleanly' })),
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'RemnantBufferLedger' }), h('div', { className: 'kpi-val', text: specRes ? ('Drawn=' + specRes.remnantDrawnDownQty + ' | Cap=+' + specRes.remnantCapturedQty) : (activeRems.length + ' Active Lots') }), h('div', { className: 'kpi-sub', text: specRes ? ('Open Bal=' + specRes.totalRemnantBalanceAfter + ' | Delta=' + specRes.conservationDelta + ' (Balanced)') : 'Case-pack surpluses never block floor & auto-consume next order' })),
+          h('div', { className: 'kpi-card' }, h('div', { className: 'kpi-lbl', text: 'Conjunctive Horizon & Split' }), h('div', { className: 'kpi-val', text: specRes ? (specRes.dynamicCommitHorizonDays + 'd | Split=' + specRes.recommendedSplitCount) : '1d..21d Adaptive' }), h('div', { className: 'kpi-sub', text: specRes ? ('Unprot Joint=' + specRes.unprotectedKitReadinessPct + '% | Saving=\$' + specRes.splitEconomicSavingUsd) : 'Scales dynamically with BOM size k & line availability p' }))
+        )
+      ));
+
       var dm = getDeepMapFlexDomainLocal();
+      var pwSum = (STATE.R && STATE.R.pathwaySummary) ? STATE.R.pathwaySummary : {};
+      var pwCounts = pwSum.counts || {};
+      var dmSitesTxt = (dm.sites || []).map(function (s) { return typeof s === 'string' ? s : (s.code || s.name || ''); }).join(', ');
+      var dmHolonsTxt = (dm.holons || []).map(function (x) { return typeof x === 'string' ? x : (x.id || ''); }).join(', ');
       root.appendChild(h('div', { className: 'card', style: 'border-left:4px solid #8b5cf6;' },
         h('div', { className: 'card-hdr' },
-          h('span', { className: 'card-title', text: 'DeepMap Domain: ' + dm.domain + ' (Entities, Holons, Sites & SupplyWorks Code Discovery)' }),
+          h('span', { className: 'card-title', text: 'DeepMap Domain: ' + dm.domain + ' v' + (dm.version || '2.5.0') + ' (Cyber-Physical Pathways, Return Chain & SupplyWorks Discovery)' }),
           h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;' },
             badge((dm.entities || []).length + ' Entities', 'pill-purple'),
-            badge((dm.holons || []).length + ' OSQ Holons', 'pill-teal'),
+            badge((dm.holons || []).length + ' OSQ/Return Holons', 'pill-teal'),
             badge((dm.boundedContexts || []).length + ' Bounded Contexts', 'pill-info'),
             badge((evalRes.deepMapEvents || []).length + ' Live Routed Events', 'pill-warn')
           )
         ),
         h('div', { className: 'grid-2' },
           h('div', { style: 'padding:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;font-size:11.5px;' },
-            h('div', null, h('strong', { text: 'DC Sites: ' }), (dm.sites || []).join(', ')),
+            h('div', null, h('strong', { text: 'DC Sites: ' }), dmSitesTxt),
             h('div', { style: 'margin-top:4px;' }, h('strong', { text: 'Execution Systems: ' }), (dm.systems || []).join(' -> ')),
             h('div', { style: 'margin-top:4px;' }, h('strong', { text: 'Entities (' + (dm.entities || []).length + '): ' }), (dm.entities || []).join(', ')),
-            h('div', { style: 'margin-top:4px;' }, h('strong', { text: 'OSQ Holons (' + (dm.holons || []).length + '): ' }), (dm.holons || []).join(', '))
+            h('div', { style: 'margin-top:4px;' }, h('strong', { text: 'OSQ & Return Holons (' + (dm.holons || []).length + '): ' }), dmHolonsTxt)
           ),
           h('div', { style: 'padding:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;font-size:11.5px;' },
-            h('strong', { text: 'Live DeepMap Event Routing & SupplyWorks Discovery Targets:' }),
-            (evalRes.deepMapEvents || []).slice(0, 4).map(function (ev) {
+            h('strong', { text: 'Cyber-Physical Pathways, M365 Tiers & SupplyWorks Discovery:' }),
+            h('div', { className: 'brand-sub', style: 'margin-top:3px;color:#34d399;', text: 'Return Chain: ' + (pwSum.returnChainOwner || 'return-quarantine-governance') + ' | Open Directives: ' + (pwCounts.openOperational !== undefined ? pwCounts.openOperational : (STATE.R && STATE.R.bodyDirectives ? STATE.R.bodyDirectives.filter(function (d) { return d.status !== 'closed'; }).length : 0)) + ' | IMMEDIATE_CARD(>=0.85): ' + (pwCounts.immediateM365Cards || 0) + ' | SHIFT_DIGEST(0.65..0.85): ' + (pwCounts.shiftDigestItems || 0) }),
+            (evalRes.deepMapEvents || []).slice(0, 5).map(function (ev) {
               return h('div', { className: 'brand-sub', style: 'margin-top:3px;', text: ev.eventType + ' -> ' + ev.targetQueue + ' [' + ev.sku + ']' });
             }),
-            h('div', { className: 'brand-sub', style: 'margin-top:6px;color:#c4b5fd;', text: 'Code Discovery (Jeff McGraw / James Miller): ' + (dm.codeDiscoveryTargets || []).slice(0, 4).map(function (t) { return typeof t === 'string' ? t : (t.area || t.name || 'SAP/SupplyWorks'); }).join(' | ') })
+            h('div', { className: 'brand-sub', style: 'margin-top:6px;color:#c4b5fd;', text: 'Code Discovery (Jeff McGraw / James Miller / HolonHubLive): ' + (dm.codeDiscoveryTargets || []).slice(0, 5).map(function (t) { return typeof t === 'string' ? t : (t.target || t.area || t.name || 'SAP/SupplyWorks'); }).join(' | ') })
           )
         )
       ));
@@ -2751,5 +2840,843 @@
   setInterval(sendHeartbeat, 15000);
 })();
 </script>
+<!-- SVEEDLY_INTERNALIZED_STUDIO_START -->
+<script id="osq-internalized-blobs">
+/*__INTERNALIZED_STATE_START__*/window.__OSQ_INTERNALIZED_BLOBS__={"version":"2.7.0","savedAt":"2026-12-03T12:00:00Z","parquetCompression":"ZSTD","pcatVelocityIntelligence":{"formula":"(GREATEST(GSAR, 0) * 0.50) + (GREATEST(UNITS, 0) * 0.30) + (LINES * 0.20)","reconciliation":{"primarySource":"EDP.STD_ECC.ENTERPRISE_BILLING","crossCheckSource":"DM_SALES.SHARED.HDS_SALES","variancePct":0.0062,"status":"RECONCILED"},"enterpriseSummaryR12":{"activeCustomers":283373,"activePcats":724,"totalGsar":5909911025.75,"totalUnits":130505247,"totalOrders":10616919,"totalLines":38788250},"customerParetoTiers":[{"tier":"A","custCnt":36635,"custPct":12.93,"totGsar":3725874064.58,"gsarPct":63.04},{"tier":"B","custCnt":53643,"custPct":18.93,"totGsar":1477198654.48,"gsarPct":25.00},{"tier":"C","custCnt":44835,"custPct":15.82,"totGsar":471991610.35,"gsarPct":7.99},{"tier":"D","custCnt":148260,"custPct":52.32,"totGsar":234846696.34,"gsarPct":3.97}],"topPcats":[{"pcat":"1524","desc":"Paper Product","mcat":"Janitorial/Cleaning","tier":"A","fy20Tier":"A","compScore":152098747.96,"r12Gsar":299561545.92,"r12Units":6471494,"r12Lines":1882634,"yoyPct":75.49,"gmPct":27.22},{"pcat":"3513","desc":"Refrigerators","mcat":"Appliance","tier":"A","fy20Tier":"A","compScore":139583998.40,"r12Gsar":278820572.80,"r12Units":375904,"r12Lines":304704,"yoyPct":11.95,"gmPct":33.15},{"pcat":"3503","desc":"Laundry","mcat":"Appliance","tier":"A","fy20Tier":"A","compScore":122534893.87,"r12Gsar":244755646.94,"r12Units":331978,"r12Lines":287385,"yoyPct":11.51,"gmPct":31.53},{"pcat":"3509","desc":"Ovens","mcat":"Appliance","tier":"A","fy20Tier":"A","compScore":98046306.29,"r12Gsar":195826065.37,"r12Units":289068,"r12Lines":232766,"yoyPct":10.29,"gmPct":29.66},{"pcat":"0014","desc":"Dilution Systems","mcat":"Janitorial/Cleaning","tier":"A","fy20Tier":"C","compScore":97402104.39,"r12Gsar":193347188.57,"r12Units":1708283,"r12Lines":1080126,"yoyPct":33.33,"gmPct":13.93},{"pcat":"1512","desc":"Trash Liners","mcat":"Janitorial/Cleaning","tier":"A","fy20Tier":"A","compScore":76547770.17,"r12Gsar":150545821.53,"r12Units":3468374,"r12Lines":1171736,"yoyPct":67.26,"gmPct":47.06},{"pcat":"1507","desc":"Cleaning Chemicals","mcat":"Janitorial/Cleaning","tier":"A","fy20Tier":"A","compScore":75452193.79,"r12Gsar":147974343.98,"r12Units":3745746,"r12Lines":1706490,"yoyPct":45.50,"gmPct":39.72},{"pcat":"3800","desc":"Dishwashers","mcat":"Appliance","tier":"A","fy20Tier":"A","compScore":66726344.36,"r12Gsar":133164034.31,"r12Units":310372,"r12Lines":256078,"yoyPct":11.59,"gmPct":33.95},{"pcat":"1820","desc":"Water Heaters","mcat":"Rough Plumbing","tier":"A","fy20Tier":"A","compScore":61940059.08,"r12Gsar":123707445.35,"r12Units":190764,"r12Lines":145536,"yoyPct":26.50,"gmPct":23.38},{"pcat":"8727","desc":"Food & Beverage Eqpmt","mcat":"Hospitality Supply","tier":"A","fy20Tier":"A","compScore":60967314.41,"r12Gsar":119859376.41,"r12Units":2736842,"r12Lines":1082868,"yoyPct":12.25,"gmPct":30.66},{"pcat":"4075","desc":"PTAC","mcat":"HVAC","tier":"A","fy20Tier":"A","compScore":58044314.19,"r12Gsar":115909590.97,"r12Units":238175,"r12Lines":90331,"yoyPct":13.28,"gmPct":38.38},{"pcat":"1202","desc":"Smoke Alarms","mcat":"Electrical","tier":"A","fy20Tier":"A","compScore":56225927.94,"r12Gsar":110942591.07,"r12Units":2304608,"r12Lines":316250,"yoyPct":7.19,"gmPct":41.77}],"topWinningRelationships":[{"rank":1,"id":"0000615374","name":"HSM/Hilton Supply Management","tier":"A","r12Gsar":441500786.13,"yoyPct":11.98,"primaryPcat":"Dilution Systems"},{"rank":2,"id":"0003580686","name":"Avendra LLC","tier":"A","r12Gsar":435755310.22,"yoyPct":11.41,"primaryPcat":"Dilution Systems"},{"rank":3,"id":"0012837390","name":"Esupply Systems LLC","tier":"A","r12Gsar":311966123.35,"yoyPct":4.67,"primaryPcat":"Refrigerators"},{"rank":4,"id":"0004873831","name":"OMNIA Public Govt Housing","tier":"A","r12Gsar":247896209.70,"yoyPct":2.46,"primaryPcat":"Ovens"},{"rank":5,"id":"0001174812","name":"Omnia Partners Multifamily","tier":"A","r12Gsar":211070905.43,"yoyPct":5.42,"primaryPcat":"Refrigerators"},{"rank":6,"id":"0018341098","name":"OMNIA Public - Pro","tier":"A","r12Gsar":149719598.06,"yoyPct":2096.81,"primaryPcat":"Paper Product"},{"rank":7,"id":"0015180298","name":"Greystar East","tier":"A","r12Gsar":99711395.74,"yoyPct":20.73,"primaryPcat":"Laundry"},{"rank":8,"id":"0000406369","name":"Greystar West/MW/SW","tier":"A","r12Gsar":91093070.33,"yoyPct":12.09,"primaryPcat":"Laundry"},{"rank":9,"id":"0003590923","name":"Forum Purchasing","tier":"A","r12Gsar":89542360.90,"yoyPct":32.23,"primaryPcat":"Dilution Systems"},{"rank":10,"id":"0000330041","name":"Wyndham Hotels & Resorts","tier":"A","r12Gsar":76463458.56,"yoyPct":11.58,"primaryPcat":"Dilution Systems"}]},"sveedlyGisNetwork":{"nodes":[{"id":"TX03","name":"TX03 Flower Mound EWM","role":"Kit Hub / DC A","lat":33.0145,"lon":-97.0970,"importance":4,"scenePreset":"tx03_flower_mound","friction":{"laborCongestion":0.24,"cutoffHarshness":0.30,"binDrift":0.14,"mroContention":0.18,"leadTimeVariance":0.20,"empiricalFriction":0.21}},{"id":"TX77","name":"TX77 Mountain Creek","role":"Overflow / DC B","lat":32.6841,"lon":-96.9412,"importance":4,"scenePreset":"tx77_mountain_creek","friction":{"laborCongestion":0.42,"cutoffHarshness":0.38,"binDrift":0.29,"mroContention":0.26,"leadTimeVariance":0.31,"empiricalFriction":0.33}},{"id":"GA02","name":"GA02 Atlanta EWM Hub","role":"Southeast Primary","lat":33.6407,"lon":-84.4277,"importance":4,"scenePreset":"ga02_ewm_hub","friction":{"laborCongestion":0.21,"cutoffHarshness":0.22,"binDrift":0.12,"mroContention":0.15,"leadTimeVariance":0.17,"empiricalFriction":0.17}},{"id":"NJ22","name":"NJ22 Dayton Northeast","role":"Northeast Kit Hub","lat":40.3754,"lon":-74.5126,"importance":4,"scenePreset":"nj22_northeast","friction":{"laborCongestion":0.36,"cutoffHarshness":0.41,"binDrift":0.21,"mroContention":0.22,"leadTimeVariance":0.27,"empiricalFriction":0.29}},{"id":"IL30","name":"IL30 Joliet Midwest","role":"Midwest Consolidation","lat":41.5250,"lon":-88.0817,"importance":3,"scenePreset":"il30_joliet","friction":{"laborCongestion":0.27,"cutoffHarshness":0.29,"binDrift":0.16,"mroContention":0.19,"leadTimeVariance":0.21,"empiricalFriction":0.22}},{"id":"CA20","name":"CA20 Perris SoCal","role":"West Gateway DC","lat":33.7825,"lon":-117.2286,"importance":4,"scenePreset":"ca20_socal","friction":{"laborCongestion":0.33,"cutoffHarshness":0.34,"binDrift":0.18,"mroContention":0.21,"leadTimeVariance":0.24,"empiricalFriction":0.26}},{"id":"FL08","name":"FL08 Orlando DC","role":"South Regional","lat":28.4419,"lon":-81.3725,"importance":2,"scenePreset":"ga02_ewm_hub","friction":{"laborCongestion":0.19,"cutoffHarshness":0.25,"binDrift":0.14,"mroContention":0.14,"leadTimeVariance":0.19,"empiricalFriction":0.18}},{"id":"OH14","name":"OH14 Columbus DC","role":"Ohio Valley Hub","lat":39.9612,"lon":-82.9988,"importance":2,"scenePreset":"nj22_northeast","friction":{"laborCongestion":0.20,"cutoffHarshness":0.23,"binDrift":0.13,"mroContention":0.16,"leadTimeVariance":0.18,"empiricalFriction":0.18}},{"id":"MEM-3PL","name":"MEM-3PL Ring-Fenced Pool","role":"3PL Partner Hub","lat":35.0424,"lon":-89.9767,"importance":3,"scenePreset":"mem_3pl_ringfence","friction":{"laborCongestion":0.38,"cutoffHarshness":0.44,"binDrift":0.34,"mroContention":0.31,"leadTimeVariance":0.39,"empiricalFriction":0.37}},{"id":"LAX-PORT","name":"San Pedro Import Gateway","role":"Port Drayage Origin","lat":33.7361,"lon":-118.2923,"importance":3,"scenePreset":"ca20_socal","friction":{"laborCongestion":0.48,"cutoffHarshness":0.52,"binDrift":0.26,"mroContention":0.29,"leadTimeVariance":0.47,"empiricalFriction":0.40}}],"edges":[{"from":"TX03","to":"TX77","regime":"campus_shuttle","distanceMi":28,"baseHours":1.1,"stagingHours":2.5,"costPerUnit":1.45,"frictionScore":0.18},{"from":"LAX-PORT","to":"CA20","regime":"ocean_drayage","distanceMi":74,"baseHours":2.6,"stagingHours":14.0,"costPerUnit":4.20,"frictionScore":0.41},{"from":"CA20","to":"TX03","regime":"intermodal_rail","distanceMi":1360,"baseHours":28.0,"stagingHours":18.0,"costPerUnit":11.80,"frictionScore":0.22},{"from":"CA20","to":"TX77","regime":"dedicated_ftl","distanceMi":1385,"baseHours":24.5,"stagingHours":16.0,"costPerUnit":15.40,"frictionScore":0.31},{"from":"CA20","to":"IL30","regime":"intermodal_rail","distanceMi":1940,"baseHours":38.0,"stagingHours":20.0,"costPerUnit":14.10,"frictionScore":0.24},{"from":"TX03","to":"MEM-3PL","regime":"linehaul_ltl","distanceMi":455,"baseHours":8.0,"stagingHours":10.0,"costPerUnit":6.90,"frictionScore":0.29},{"from":"TX77","to":"MEM-3PL","regime":"linehaul_ltl","distanceMi":445,"baseHours":7.8,"stagingHours":11.0,"costPerUnit":6.85,"frictionScore":0.34},{"from":"MEM-3PL","to":"GA02","regime":"dedicated_ftl","distanceMi":385,"baseHours":6.5,"stagingHours":8.0,"costPerUnit":5.80,"frictionScore":0.23},{"from":"MEM-3PL","to":"IL30","regime":"linehaul_ltl","distanceMi":510,"baseHours":8.6,"stagingHours":9.0,"costPerUnit":7.10,"frictionScore":0.26},{"from":"GA02","to":"FL08","regime":"dedicated_ftl","distanceMi":440,"baseHours":7.2,"stagingHours":6.0,"costPerUnit":6.20,"frictionScore":0.17},{"from":"GA02","to":"NJ22","regime":"linehaul_ltl","distanceMi":815,"baseHours":13.8,"stagingHours":12.0,"costPerUnit":9.75,"frictionScore":0.25},{"from":"GA02","to":"OH14","regime":"linehaul_ltl","distanceMi":560,"baseHours":9.5,"stagingHours":8.0,"costPerUnit":7.60,"frictionScore":0.20},{"from":"IL30","to":"OH14","regime":"dedicated_ftl","distanceMi":345,"baseHours":5.8,"stagingHours":6.0,"costPerUnit":5.20,"frictionScore":0.18},{"from":"OH14","to":"NJ22","regime":"dedicated_ftl","distanceMi":515,"baseHours":8.4,"stagingHours":8.0,"costPerUnit":7.40,"frictionScore":0.24},{"from":"TX03","to":"IL30","regime":"dedicated_ftl","distanceMi":910,"baseHours":15.2,"stagingHours":12.0,"costPerUnit":10.10,"frictionScore":0.21},{"from":"TX77","to":"GA02","regime":"air_expedite","distanceMi":785,"baseHours":5.5,"stagingHours":6.0,"costPerUnit":29.50,"frictionScore":0.16}],"guidedTracks":[{"id":"TRACK-DFW-CAMPUS","name":"DFW TX03 -> TX77 Campus Shuttle","waypoints":["TX03","TX77"],"defaultMode":"relay","defaultStrategy":"fastest","cargoSku":"DA-KIT-PT2026"},{"id":"TRACK-NATIONAL-KIT","name":"San Pedro -> CA20 -> TX03 -> TX77 Relay","waypoints":["LAX-PORT","CA20","TX03","TX77"],"defaultMode":"relay","defaultStrategy":"lowest_friction","cargoSku":"SKU-FLOW7-PACK"},{"id":"TRACK-EAST-CONSOL","name":"GA02 -> OH14 -> NJ22 Northeast Corridor","waypoints":["GA02","OH14","NJ22"],"defaultMode":"relay","defaultStrategy":"linehaul_first","cargoSku":"PCAT-1524-PAPER"}]}};/*__INTERNALIZED_STATE_END__*/
+</script>
+<style>
+  #sv-studio-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);z-index:9990;display:none;align-items:center;justify-content:center;padding:14px}
+  #sv-studio-backdrop.open{display:flex}
+  .sv-studio-shell{width:min(1440px,97vw);height:min(900px,93vh);background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,0.65);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .sv-hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;background:#0f172a;border-bottom:1px solid #1e293b;flex-wrap:wrap}
+  .sv-tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .sv-tab{padding:6px 12px;border-radius:7px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-weight:700;font-size:12.5px;cursor:pointer}
+  .sv-tab.active{background:#0369a1;border-color:#38bdf8;color:#fff}
+  .sv-body{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .sv-grid{display:grid;grid-template-columns:1.45fr 1fr;gap:12px;min-height:0}
+  @media(max-width:1050px){.sv-grid{grid-template-columns:1fr}}
+  .sv-card{background:#0f172a;border:1px solid #1e293b;border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .sv-card h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#7dd3fc}
+  .sv-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .sv-inp{background:#020617;color:#f1f5f9;border:1px solid #334155;border-radius:6px;padding:5px 8px;font-size:12px}
+  .sv-btn{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer}
+  .sv-btn:hover{border-color:#38bdf8;color:#fff}
+  .sv-btn.pri{background:#0284c7;border-color:#38bdf8;color:#fff}
+  .sv-btn.ok{background:#047857;border-color:#10b981;color:#fff}
+  .sv-canvas{width:100%;height:380px;background:#020617;border:1px solid #1e293b;border-radius:8px;display:block;cursor:grab}
+  .sv-canvas:active{cursor:grabbing}
+  .sv-fric-bar{height:8px;border-radius:999px;background:#1e293b;overflow:hidden;flex:1}
+  .sv-fric-fill{height:100%;background:linear-gradient(90deg,#10b981,#f59e0b,#ef4444)}
+  .sv-tbl-wrap{max-height:220px;overflow:auto;border:1px solid #1e293b;border-radius:6px}
+  .sv-tbl{width:100%;border-collapse:collapse;font-size:11.5px}
+  .sv-tbl th{position:sticky;top:0;background:#1e293b;color:#94a3b8;text-align:left;padding:6px 8px;font-size:10.5px;text-transform:uppercase}
+  .sv-tbl td{padding:5px 8px;border-top:1px solid #1e293b}
+  .sv-footer-tel{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;background:#020617;border:1px solid #1e293b;border-radius:8px;padding:8px 12px;font-size:11.5px}
+  .sv-3d-wrap{display:none;flex-direction:column;gap:8px;background:#020617;border:1px solid #38bdf8;border-radius:8px;padding:10px}
+  .sv-3d-wrap.open{display:flex}
+</style>
+<div id="sv-studio-backdrop" role="dialog" aria-modal="true" aria-label="Sveedly 3D GIS and Internalized PCAT SQL Studio">
+  <div class="sv-studio-shell">
+    <div class="sv-hdr">
+      <div class="sv-tabs">
+        <strong style="font-size:14px;color:#38bdf8;">Holon Spatial &amp; Internalized Studio</strong>
+        <button type="button" class="sv-tab active" id="sv-tab-btn-sveedly" onclick="window.__svSwitchTab('sveedly')">&#127758; Sveedly 3D GIS &amp; WebGPU Twin</button>
+        <button type="button" class="sv-tab" id="sv-tab-btn-pcat" onclick="window.__svSwitchTab('pcat')">&#128202; PCAT Velocity, Parquet &amp; Direct Snowflake v2</button>
+        <a class="sv-btn" href="/slot" target="_blank" rel="noopener">Open x_SLOT (/slot)</a>
+        <button type="button" class="sv-btn ok" onclick="window.saveInternalizedOfflineHtmlSnapshot()">&#128190; Save Offline Credential-Free HTML</button>
+      </div>
+      <button type="button" class="sv-btn" onclick="window.closeSveedlyInternalizedStudio()">&#10005; Close</button>
+    </div>
+    <div class="sv-body">
+      <div id="sv-pane-sveedly" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="sv-card">
+          <div class="sv-row" style="justify-content:space-between;">
+            <div class="sv-row">
+              <label style="font-size:11.5px;color:#94a3b8;">Projection:</label>
+              <select id="sv-proj" class="sv-inp">
+                <option value="globe">3D Orthographic Globe</option>
+                <option value="polar">Polar Azimuthal</option>
+                <option value="map2d">2D Physical</option>
+              </select>
+              <label style="font-size:11.5px;color:#94a3b8;">Origin:</label>
+              <select id="sv-from" class="sv-inp"></select>
+              <label style="font-size:11.5px;color:#94a3b8;">Dest:</label>
+              <select id="sv-to" class="sv-inp"></select>
+              <label style="font-size:11.5px;color:#94a3b8;">Regime:</label>
+              <select id="sv-mode" class="sv-inp">
+                <option value="relay">Relay (0.5x Staging Handoff)</option>
+                <option value="expedition">Expedition (1.0x Continuous)</option>
+              </select>
+              <label style="font-size:11.5px;color:#94a3b8;">Strategy:</label>
+              <select id="sv-strategy" class="sv-inp">
+                <option value="fastest">Fastest</option>
+                <option value="lowest_friction">Lowest Friction</option>
+                <option value="linehaul_first">Linehaul First</option>
+                <option value="spoke_first">Spoke First</option>
+              </select>
+              <button type="button" class="sv-btn pri" onclick="window.__svComputeRoute()">Compute Path</button>
+            </div>
+            <div class="sv-row">
+              <select id="sv-track" class="sv-inp" title="Guided Tracks"></select>
+              <button type="button" class="sv-btn" onclick="window.__svTogglePlay()" id="sv-play-btn">&#9654; Play Journey</button>
+              <button type="button" class="sv-btn" onclick="window.__svStepDelta(-1)">&#9664;</button>
+              <input type="range" id="sv-step-slider" min="0" max="3" value="0" style="width:90px;">
+              <button type="button" class="sv-btn" onclick="window.__svStepDelta(1)">&#9654;</button>
+            </div>
+          </div>
+          <div class="sv-grid">
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <canvas id="sv-map-canvas" class="sv-canvas" width="840" height="380"></canvas>
+              <div class="sv-footer-tel" id="sv-telemetry-footer"></div>
+            </div>
+            <div class="sv-card" style="margin:0;background:#020617;">
+              <div class="sv-row" style="justify-content:space-between;">
+                <h3 id="sv-node-title">Selected Node: TX77 Mountain Creek</h3>
+                <button type="button" class="sv-btn pri" onclick="window.__svOpen3dTwin()">Launch 3D DC Twin (WebGPU / WebGL2)</button>
+              </div>
+              <div id="sv-node-role" style="font-size:11.5px;color:#94a3b8;">Overflow / DC B &bull; Click any hub on the canvas or route table</div>
+              <div id="sv-friction-bars" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"></div>
+              <div class="sv-tbl-wrap" style="margin-top:6px;">
+                <table class="sv-tbl">
+                  <thead><tr><th>Leg</th><th>Regime</th><th>Dist</th><th>Hrs</th><th>Fric</th></tr></thead>
+                  <tbody id="sv-legs-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div id="sv-3d-panel" class="sv-3d-wrap">
+            <div class="sv-row" style="justify-content:space-between;">
+              <div class="sv-row">
+                <strong style="color:#38bdf8;font-size:12.5px;" id="sv-3d-title">3D Facility Twin</strong>
+                <span id="sv-3d-backend" class="tag tag-info" style="font-size:11px;padding:2px 8px;border-radius:4px;background:rgba(56,189,248,0.16);color:#7dd3fc;">Detecting GPU...</span>
+              </div>
+              <div class="sv-row">
+                <label style="font-size:11.5px;color:#cbd5e1;" id="sv-3d-slider-lbl">LL01 / TXK7 Fill %:</label>
+                <input type="range" id="sv-3d-sim" min="0" max="100" value="48" style="width:140px;">
+                <span id="sv-3d-sim-val" style="font-family:monospace;font-size:12px;">48%</span>
+                <button type="button" class="sv-btn" onclick="document.getElementById('sv-3d-panel').classList.remove('open')">Hide 3D Twin</button>
+              </div>
+            </div>
+            <canvas id="sv-3d-canvas" width="960" height="270" style="width:100%;height:260px;border-radius:6px;background:#010409;cursor:grab;"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div id="sv-pane-pcat" style="display:none;flex-direction:column;gap:12px;">
+        <div class="sv-grid">
+          <div class="sv-card">
+            <h3>Enterprise R12 PCAT Pareto Velocity &amp; FLOW-7 Evaluator</h3>
+            <div class="sv-footer-tel" id="sv-pcat-kpis"></div>
+            <div class="sv-row" style="margin-top:4px;">
+              <input id="sv-eval-pcat" class="sv-inp" style="width:80px;" value="0014" placeholder="PCAT">
+              <input id="sv-eval-gsar" class="sv-inp" style="width:120px;" type="number" value="193347188.57" placeholder="GSAR $">
+              <input id="sv-eval-units" class="sv-inp" style="width:105px;" type="number" value="1708283" placeholder="Units">
+              <input id="sv-eval-lines" class="sv-inp" style="width:95px;" type="number" value="1080126" placeholder="Lines">
+              <button type="button" class="sv-btn pri" onclick="window.__svEvaluatePcat()">Evaluate (0.50/0.30/0.20)</button>
+            </div>
+            <div id="sv-eval-out" style="font-family:monospace;font-size:11.5px;background:#020617;border:1px solid #1e293b;padding:8px;border-radius:6px;color:#6ee7b7;">Formula: COMP_SCORE = (GREATEST(GSAR,0)*0.50) + (GREATEST(UNITS,0)*0.30) + (LINES*0.20)</div>
+            <div class="sv-tbl-wrap">
+              <table class="sv-tbl">
+                <thead><tr><th>PCAT</th><th>Description</th><th>Tier</th><th>FY20</th><th>R12 GSAR</th><th>Comp Score</th><th>YoY %</th></tr></thead>
+                <tbody id="sv-pcat-tbody"></tbody>
+              </table>
+            </div>
+            <div class="sv-tbl-wrap" style="max-height:175px;">
+              <table class="sv-tbl">
+                <thead><tr><th>Rank</th><th>Winning Relationship</th><th>Tier</th><th>R12 GSAR</th><th>YoY %</th><th>Primary PCAT</th></tr></thead>
+                <tbody id="sv-rel-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="sv-card">
+            <h3>Internalized Binary Parquet Envelope &amp; Direct Snowflake SQL REST API v2</h3>
+            <div style="font-size:11.5px;color:#94a3b8;">Zero-secret client hydration: credentials stay strictly in RAM and are wiped on <code>Save Offline HTML</code>.</div>
+            <div class="sv-row">
+              <button type="button" class="sv-btn pri" onclick="window.__svFetchParquetManifest()">Sync Internalized Gzip/Parquet Manifest</button>
+              <button type="button" class="sv-btn" onclick="window.__svExportBinaryEnvelope()">Download Compressed State (.json.gz)</button>
+            </div>
+            <div id="sv-parquet-status" style="font-family:monospace;font-size:11px;background:#020617;border:1px solid #1e293b;padding:8px;border-radius:6px;color:#7dd3fc;">Embedded Offline State Ready (0 server dependencies required).</div>
+            <div class="sv-row" style="margin-top:4px;">
+              <input id="sf-acct-inp" class="sv-inp" style="flex:1;" placeholder="Snowflake Account (e.g. org-acct.us-east-1)">
+              <select id="sf-auth-type" class="sv-inp">
+                <option value="PROGRAMMATIC_ACCESS_TOKEN">PAT (Programmatic Access Token)</option>
+                <option value="OAUTH">OAuth 2.0 Bearer</option>
+                <option value="KEYPAIR_JWT">Key-Pair JWT</option>
+              </select>
+            </div>
+            <div class="sv-row">
+              <input id="sf-pat-token" data-ephemeral-secret="true" autocomplete="off" type="password" class="sv-inp" style="flex:1;" placeholder="RAM-Only Token (stripped on HTML export)">
+              <label style="font-size:11.5px;color:#cbd5e1;"><input type="checkbox" id="sf-use-bridge"> Local SSO Bridge</label>
+            </div>
+            <textarea id="sf-sql-box" class="sv-inp" rows="4" style="font-family:monospace;font-size:11px;width:100%;">SELECT MATERIAL_PCAT, PCAT_VEL_TIER, ROUND(R12_COMP_SCORE, 2) AS COMP_SCORE, R12_GSAR FROM V_CUSTOMER_VELOCITY_TEST ORDER BY COMP_SCORE DESC LIMIT 12;</textarea>
+            <div class="sv-row">
+              <button type="button" class="sv-btn ok" onclick="window.__svRunSnowflakeSqlV2()">Execute Live /api/v2/statements (202+Partitions)</button>
+              <button type="button" class="sv-btn" onclick="window.__svRunLocalFilter()">Query Internalized Views Locally</button>
+            </div>
+            <pre id="sf-sql-output" style="margin:0;max-height:150px;overflow:auto;font-family:monospace;font-size:11px;background:#020617;border:1px solid #1e293b;padding:8px;border-radius:6px;color:#e2e8f0;">Ready. Query embedded views locally offline or supply RAM-only Snowflake v2 token to hydrate live partitions.</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  if (window.__SVEEDLY_INTERNALIZED_INIT__) return;
+  window.__SVEEDLY_INTERNALIZED_INIT__ = true;
+
+  var BLOB = window.__OSQ_INTERNALIZED_BLOBS__ || {};
+  var state = {
+    proj: 'globe', rotLon: -96, rotLat: 34, zoom: 1.0,
+    drag: false, lastX: 0, lastY: 0,
+    selectedNodeId: 'TX77',
+    route: null,
+    stepIdx: 0,
+    playing: false,
+    playTimer: null,
+    pulsePhase: 0,
+    screenNodes: [],
+    gpuInitialized: false,
+    simValue: 48,
+    camYaw: 0.6,
+    camPitch: 0.55,
+    camDist: 2.6,
+    drag3d: false
+  };
+
+  function getApiBase() {
+    if (window.API_BASE) return window.API_BASE;
+    if (location.protocol === 'http:' || location.protocol === 'https:') return '';
+    return 'http://127.0.0.1:8900';
+  }
+  function getRelRoot() {
+    if (window.R && window.R.pcatVelocityIntelligence) return window.R;
+    if (window.STATE && window.STATE.R && window.STATE.R.pcatVelocityIntelligence) return window.STATE.R;
+    return BLOB;
+  }
+  function getNetwork() {
+    var rel = getRelRoot();
+    return (rel && rel.sveedlyGisNetwork) ? rel.sveedlyGisNetwork : (BLOB.sveedlyGisNetwork || { nodes: [], edges: [], guidedTracks: [] });
+  }
+  function getPcatIntel() {
+    var rel = getRelRoot();
+    return (rel && rel.pcatVelocityIntelligence) ? rel.pcatVelocityIntelligence : (BLOB.pcatVelocityIntelligence || {});
+  }
+
+  window.openSveedlyInternalizedStudio = function(tab) {
+    var bd = document.getElementById('sv-studio-backdrop');
+    bd.classList.add('open');
+    window.__svSwitchTab(tab || 'sveedly');
+    initControls();
+    window.__svComputeRoute();
+    renderPcatSection();
+  };
+  window.closeSveedlyInternalizedStudio = function() {
+    state.playing = false;
+    document.getElementById('sv-studio-backdrop').classList.remove('open');
+  };
+  window.__svSwitchTab = function(tab) {
+    var isSv = (tab !== 'pcat');
+    document.getElementById('sv-pane-sveedly').style.display = isSv ? 'flex' : 'none';
+    document.getElementById('sv-pane-pcat').style.display = isSv ? 'none' : 'flex';
+    document.getElementById('sv-tab-btn-sveedly').classList.toggle('active', isSv);
+    document.getElementById('sv-tab-btn-pcat').classList.toggle('active', !isSv);
+    if (isSv) drawMap();
+    else renderPcatSection();
+  };
+
+  function initControls() {
+    var net = getNetwork();
+    var nodes = net.nodes || [];
+    var fromEl = document.getElementById('sv-from');
+    var toEl = document.getElementById('sv-to');
+    if (fromEl.options.length === 0) {
+      nodes.forEach(function(n){
+        fromEl.add(new Option(n.id + ' - ' + n.name, n.id));
+        toEl.add(new Option(n.id + ' - ' + n.name, n.id));
+      });
+      fromEl.value = nodes.some(function(n){return n.id==='LAX-PORT';}) ? 'LAX-PORT' : (nodes[0]?nodes[0].id:'');
+      toEl.value = nodes.some(function(n){return n.id==='TX77';}) ? 'TX77' : (nodes[1]?nodes[1].id:'');
+    }
+    var trEl = document.getElementById('sv-track');
+    if (trEl.options.length === 0) {
+      (net.guidedTracks || []).forEach(function(t){ trEl.add(new Option(t.name, t.id)); });
+      trEl.addEventListener('change', function(){
+        var tr = (net.guidedTracks || []).find(function(x){ return x.id === trEl.value; });
+        if (tr && tr.waypoints && tr.waypoints.length >= 2) {
+          fromEl.value = tr.waypoints[0];
+          toEl.value = tr.waypoints[tr.waypoints.length - 1];
+          document.getElementById('sv-mode').value = tr.defaultMode || 'relay';
+          document.getElementById('sv-strategy').value = tr.defaultStrategy || 'fastest';
+          window.__svComputeRoute();
+        }
+      });
+    }
+  }
+
+  function localComputeRoute(fromId, toId, mode, strategy) {
+    var net = getNetwork();
+    var nodes = net.nodes || [], edges = net.edges || [];
+    var nmap = {}; nodes.forEach(function(n){ nmap[n.id] = n; });
+    function runMode(m) {
+      var dist = {}, prevN = {}, prevE = {}, vis = {};
+      nodes.forEach(function(n){ dist[n.id] = 1e15; });
+      dist[fromId] = 0;
+      for (var i=0;i<nodes.length;i++){
+        var u=null, best=1e15;
+        nodes.forEach(function(n){ if(!vis[n.id] && dist[n.id]<best){ best=dist[n.id]; u=n.id; } });
+        if (!u || u===toId) break;
+        vis[u]=true;
+        edges.forEach(function(e){
+          var v = e.from===u ? e.to : (e.to===u ? e.from : null);
+          if (!v || vis[v]) return;
+          var useRelay = m==='relay' && e.distanceMi >= 120;
+          var stag = useRelay ? e.stagingHours*0.5 : e.stagingHours;
+          var hrs = e.baseHours + stag;
+          var w = hrs;
+          if (strategy==='lowest_friction') w = hrs * (1 + (e.frictionScore||0.2));
+          else if (strategy==='linehaul_first') w = hrs * ((e.regime==='linehaul_ltl'||e.regime==='dedicated_ftl'||e.regime==='intermodal_rail')?0.70:1.15);
+          else if (strategy==='spoke_first') w = hrs * ((e.regime==='campus_shuttle'||e.regime==='ocean_drayage')?0.75:1.05);
+          if (dist[u]+w < dist[v]) { dist[v]=dist[u]+w; prevN[v]=u; prevE[v]=e; }
+        });
+      }
+      var path=[toId], cur=toId;
+      while (prevN[cur] && path.length<20) { cur=prevN[cur]; path.push(cur); }
+      path.reverse();
+      var legs=[], totH=0, totM=0;
+      for (var k=0;k<path.length-1;k++){
+        var e = prevE[path[k+1]]; if(!e) continue;
+        var uR = m==='relay' && e.distanceMi>=120;
+        var lH = Number((e.baseHours + (uR ? e.stagingHours*0.5 : e.stagingHours)).toFixed(2));
+        totH += lH; totM += e.distanceMi;
+        legs.push({from:path[k], to:path[k+1], regime:e.regime, distanceMi:e.distanceMi, cumulativeDistanceMi:totM, legHours:lH, cumulativeHours:Number(totH.toFixed(2)), frictionScore:e.frictionScore});
+      }
+      var cumM=0, cumH=0;
+      var wps = path.map(function(id, idx){
+        if (idx>0 && legs[idx-1]) { cumM=legs[idx-1].cumulativeDistanceMi; cumH=legs[idx-1].cumulativeHours; }
+        var nd = nmap[id] || {id:id,name:id,lat:33,lon:-96,friction:{}};
+        return {step:idx+1, nodeId:id, name:nd.name, role:nd.role, lat:nd.lat, lon:nd.lon, cumulativeDistanceMi:cumM, cumulativeHours:cumH, scenePreset:nd.scenePreset, friction:nd.friction||{}};
+      });
+      return { totalHours:Number(totH.toFixed(2)), totalDistanceMi:totM, path:path, legs:legs, waypoints:wps };
+    }
+    var relR = runMode('relay'), expR = runMode('expedition');
+    var act = mode==='expedition' ? expR : relR;
+    return { ok:true, fromNode:fromId, toNode:toId, travelMode:mode, strategy:strategy, selectedHours:act.totalHours, relayHours:relR.totalHours, expeditionHours:expR.totalHours, relayHoursSaved:Number((expR.totalHours-relR.totalHours).toFixed(2)), totalDistanceMi:act.totalDistanceMi, path:act.path, legs:act.legs, waypoints:act.waypoints };
+  }
+
+  window.__svComputeRoute = async function() {
+    var fromId = document.getElementById('sv-from').value || 'LAX-PORT';
+    var toId = document.getElementById('sv-to').value || 'TX77';
+    var mode = document.getElementById('sv-mode').value || 'relay';
+    var strategy = document.getElementById('sv-strategy').value || 'fastest';
+    state.proj = document.getElementById('sv-proj').value || 'globe';
+    var route = localComputeRoute(fromId, toId, mode, strategy);
+    try {
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        var r = await fetch(getApiBase() + '/api/v1/osq/sveedly/route', {
+          method: 'POST', headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ fromNode: fromId, toNode: toId, travelMode: mode, strategy: strategy })
+        });
+        if (r.ok) {
+          var j = await r.json();
+          if (j && j.relational && j.relational.lastSveedlyRoute) route = j.relational.lastSveedlyRoute;
+        }
+      }
+    } catch(e) {}
+    state.route = route;
+    state.stepIdx = Math.min(state.stepIdx, Math.max(0, (route.waypoints||[]).length - 1));
+    var sl = document.getElementById('sv-step-slider');
+    sl.max = Math.max(0, (route.waypoints||[]).length - 1);
+    sl.value = state.stepIdx;
+    renderRoutePanels();
+    drawMap();
+  };
+
+  function renderRoutePanels() {
+    var net = getNetwork(), route = state.route || { waypoints:[], legs:[], path:[] };
+    var wps = route.waypoints || [];
+    var curWp = wps[state.stepIdx] || (net.nodes||[])[0] || {};
+    var nodeObj = (net.nodes||[]).find(function(n){return n.id === (state.selectedNodeId || curWp.nodeId);}) || curWp;
+    if (nodeObj && nodeObj.id) state.selectedNodeId = nodeObj.id;
+
+    document.getElementById('sv-node-title').textContent = 'Selected Node: ' + (nodeObj.name || nodeObj.nodeId || 'TX77');
+    document.getElementById('sv-node-role').textContent = (nodeObj.role || 'Hub') + ' • Lat ' + Number(nodeObj.lat||0).toFixed(2) + ', Lon ' + Number(nodeObj.lon||0).toFixed(2);
+    var fric = nodeObj.friction || {};
+    var axes = [
+      ['Labor Congestion', fric.laborCongestion||0.22],
+      ['Cutoff Harshness', fric.cutoffHarshness||0.28],
+      ['Bin Drift', fric.binDrift||0.15],
+      ['MRO Contention', fric.mroContention||0.19],
+      ['Lead-Time Variance', fric.leadTimeVariance||0.21],
+      ['Empirical Friction', fric.empiricalFriction||0.20]
+    ];
+    document.getElementById('sv-friction-bars').innerHTML = axes.map(function(a){
+      var pct = Math.min(100, Math.round(Number(a[1])*100));
+      return '<div style="display:flex;align-items:center;gap:8px;font-size:11px;"><span style="width:128px;color:#cbd5e1;">'+a[0]+'</span><div class="sv-fric-bar"><div class="sv-fric-fill" style="width:'+pct+'%;"></div></div><span style="width:36px;text-align:right;font-family:monospace;">'+pct+'%</span></div>';
+    }).join('');
+
+    document.getElementById('sv-legs-tbody').innerHTML = (route.legs||[]).map(function(l){
+      return '<tr><td><strong>'+l.from+' &rarr; '+l.to+'</strong></td><td>'+l.regime+'</td><td>'+l.distanceMi+' mi</td><td>'+l.legHours+'h</td><td>'+Math.round((l.frictionScore||0)*100)+'%</td></tr>';
+    }).join('') || '<tr><td colspan="5">Same-node local handling</td></tr>';
+
+    var curLeg = (route.legs||[])[Math.max(0, state.stepIdx - 1)];
+    document.getElementById('sv-telemetry-footer').innerHTML =
+      '<div><span style="color:#94a3b8;">Waypoint</span><br><strong>'+(curWp.nodeId||'-')+' ('+(state.stepIdx+1)+'/'+Math.max(1,wps.length)+')</strong></div>'+
+      '<div><span style="color:#94a3b8;">Cum. Distance</span><br><strong>'+Math.round(curWp.cumulativeDistanceMi||0)+' mi ('+Math.round((curWp.cumulativeDistanceMi||0)*1.609)+' km)</strong></div>'+
+      '<div><span style="color:#94a3b8;">Elapsed Time</span><br><strong>'+(curWp.cumulativeHours||0)+' hrs ('+((curWp.cumulativeHours||0)/24).toFixed(2)+' d)</strong></div>'+
+      '<div><span style="color:#94a3b8;">Regime / Mode</span><br><strong>'+(curLeg?curLeg.regime:(route.travelMode||'relay'))+'</strong></div>'+
+      '<div><span style="color:#94a3b8;">Relay Savings</span><br><strong style="color:#34d399;">-'+(route.relayHoursSaved||0)+' hrs vs Expedition</strong></div>';
+  }
+
+  function projectPoint(lat, lon, w, h) {
+    var rad = Math.PI / 180;
+    var r = Math.min(w, h) * 0.41 * state.zoom;
+    var cx = w * 0.5, cy = h * 0.5;
+    if (state.proj === 'map2d') {
+      var x = cx + ((lon - state.rotLon) / 180) * (w * 0.45) * state.zoom;
+      var y = cy - ((lat - state.rotLat * 0.25) / 90) * (h * 0.45) * state.zoom;
+      return { x: x, y: y, visible: true, z: 1 };
+    }
+    if (state.proj === 'polar') {
+      var rp = ((90 - lat) / 180) * r * 2.0;
+      var th = (lon - state.rotLon) * rad;
+      return { x: cx + rp * Math.sin(th), y: cy - rp * Math.cos(th), visible: true, z: 1 };
+    }
+    var phi = lat * rad, lam = lon * rad, phi0 = state.rotLat * rad, lam0 = state.rotLon * rad;
+    var dlam = lam - lam0;
+    var cosc = Math.sin(phi0)*Math.sin(phi) + Math.cos(phi0)*Math.cos(phi)*Math.cos(dlam);
+    var px = Math.cos(phi)*Math.sin(dlam);
+    var py = Math.cos(phi0)*Math.sin(phi) - Math.sin(phi0)*Math.cos(phi)*Math.cos(dlam);
+    if (cosc < 0) {
+      var norm = Math.hypot(px, py) || 1;
+      return { x: cx + (px / norm) * r, y: cy - (py / norm) * r, visible: false, z: cosc };
+    }
+    return { x: cx + px * r, y: cy - py * r, visible: true, z: cosc };
+  }
+
+  function drawMap() {
+    var cv = document.getElementById('sv-map-canvas');
+    if (!cv) return;
+    var ctx = cv.getContext('2d'), w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    var cx = w*0.5, cy = h*0.5, r = Math.min(w, h)*0.41*state.zoom;
+    var grad = ctx.createRadialGradient(cx-r*0.25, cy-r*0.25, r*0.1, cx, cy, r*1.1);
+    grad.addColorStop(0, '#0f2942'); grad.addColorStop(1, '#020617');
+    if (state.proj !== 'map2d') {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fillStyle = grad; ctx.fill();
+      ctx.strokeStyle = 'rgba(56,189,248,0.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else {
+      ctx.fillStyle = '#061326'; ctx.fillRect(0, 0, w, h);
+    }
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)'; ctx.lineWidth = 1;
+    for (var lat=-60; lat<=60; lat+=30) {
+      ctx.beginPath(); var started=false;
+      for (var lon=-180; lon<=180; lon+=10) {
+        var pt = projectPoint(lat, lon, w, h);
+        if (pt.visible) { if (!started){ctx.moveTo(pt.x, pt.y); started=true;} else ctx.lineTo(pt.x, pt.y); }
+        else started=false;
+      }
+      ctx.stroke();
+    }
+    for (var lon=-150; lon<=180; lon+=30) {
+      ctx.beginPath(); var st2=false;
+      for (var lat=-80; lat<=80; lat+=10) {
+        var pt = projectPoint(lat, lon, w, h);
+        if (pt.visible) { if (!st2){ctx.moveTo(pt.x, pt.y); st2=true;} else ctx.lineTo(pt.x, pt.y); }
+        else st2=false;
+      }
+      ctx.stroke();
+    }
+
+    var net = getNetwork(), nodes = net.nodes || [], edges = net.edges || [], nmap = {};
+    nodes.forEach(function(n){ nmap[n.id]=n; });
+    edges.forEach(function(e){
+      var a = nmap[e.from], b = nmap[e.to]; if(!a||!b) return;
+      if (state.proj==='map2d' && Math.abs(a.lon-b.lon)>180) return;
+      ctx.beginPath(); var steps=12;
+      for (var s=0;s<=steps;s++){
+        var f=s/steps, p=projectPoint(a.lat+(b.lat-a.lat)*f, a.lon+(b.lon-a.lon)*f, w, h);
+        if(s===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+      }
+      ctx.strokeStyle='rgba(100,116,139,0.28)'; ctx.lineWidth=1; ctx.stroke();
+    });
+
+    var route = state.route || { legs: [] };
+    (route.legs || []).forEach(function(l, idx){
+      var a = nmap[l.from], b = nmap[l.to]; if(!a||!b) return;
+      ctx.beginPath();
+      for (var s=0;s<=18;s++){
+        var f=s/18, p=projectPoint(a.lat+(b.lat-a.lat)*f, a.lon+(b.lon-a.lon)*f, w, h);
+        if(s===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+      }
+      ctx.strokeStyle='#38bdf8'; ctx.lineWidth=2.6; ctx.stroke();
+      var pulseF = (state.pulsePhase + idx*0.27) % 1;
+      var pp = projectPoint(a.lat+(b.lat-a.lat)*pulseF, a.lon+(b.lon-a.lon)*pulseF, w, h);
+      if (pp.visible) {
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 4.5, 0, Math.PI*2);
+        ctx.fillStyle='#fbbf24'; ctx.fill();
+      }
+    });
+
+    var placedBoxes = []; state.screenNodes = [];
+    nodes.slice().sort(function(a,b){return (b.importance||1)-(a.importance||1);}).forEach(function(n){
+      var p = projectPoint(n.lat, n.lon, w, h);
+      if (!p.visible) return;
+      state.screenNodes.push({ id: n.id, x: p.x, y: p.y });
+      var onPath = ((route.path||[]).indexOf(n.id)>=0), isSel = (state.selectedNodeId === n.id);
+      ctx.beginPath(); ctx.arc(p.x, p.y, isSel?7:(onPath?5.5:4), 0, Math.PI*2);
+      ctx.fillStyle = isSel ? '#f59e0b' : (onPath ? '#34d399' : '#38bdf8');
+      ctx.fill(); ctx.strokeStyle='#020617'; ctx.lineWidth=1.5; ctx.stroke();
+      var bx = { x: p.x+8, y: p.y-9, w: n.id.length*7+14, h: 14 };
+      var collides = placedBoxes.some(function(b){ return !(bx.x>b.x+b.w || bx.x+bx.w<b.x || bx.y>b.y+b.h || bx.y+bx.h<b.y); });
+      if (!collides || isSel || onPath) {
+        placedBoxes.push(bx);
+        ctx.font='600 11px system-ui,sans-serif';
+        ctx.fillStyle = isSel ? '#fcd34d' : '#e2e8f0';
+        ctx.fillText(n.id, p.x+8, p.y+4);
+      }
+    });
+  }
+
+  function animatePulse() {
+    if (document.getElementById('sv-studio-backdrop').classList.contains('open') && document.getElementById('sv-pane-sveedly').style.display !== 'none') {
+      state.pulsePhase = (state.pulsePhase + 0.008) % 1;
+      drawMap();
+    }
+    requestAnimationFrame(animatePulse);
+  }
+  requestAnimationFrame(animatePulse);
+
+  window.__svStepDelta = function(d) {
+    var wps = (state.route && state.route.waypoints) ? state.route.waypoints : [];
+    if (!wps.length) return;
+    state.stepIdx = (state.stepIdx + d + wps.length) % wps.length;
+    document.getElementById('sv-step-slider').value = state.stepIdx;
+    if (wps[state.stepIdx]) state.selectedNodeId = wps[state.stepIdx].nodeId;
+    renderRoutePanels();
+  };
+  window.__svTogglePlay = function() {
+    state.playing = !state.playing;
+    document.getElementById('sv-play-btn').textContent = state.playing ? '❚❚ Pause' : '▶ Play Journey';
+    if (state.playTimer) clearInterval(state.playTimer);
+    if (state.playing) {
+      state.playTimer = setInterval(function(){
+        if (!state.playing) return;
+        window.__svStepDelta(1);
+      }, 1400);
+    }
+  };
+
+  setTimeout(function(){
+    var cv = document.getElementById('sv-map-canvas');
+    if (cv) {
+      cv.addEventListener('pointerdown', function(e){ state.drag=true; state.lastX=e.clientX; state.lastY=e.clientY; });
+      window.addEventListener('pointerup', function(){ state.drag=false; state.drag3d=false; });
+      window.addEventListener('pointermove', function(e){
+        if (state.drag) {
+          state.rotLon -= (e.clientX - state.lastX)*0.35;
+          state.rotLat = Math.max(-75, Math.min(75, state.rotLat + (e.clientY - state.lastY)*0.25));
+          state.lastX=e.clientX; state.lastY=e.clientY; drawMap();
+        }
+        if (state.drag3d) {
+          state.camYaw += (e.clientX - state.lastX)*0.012;
+          state.camPitch = Math.max(0.18, Math.min(1.35, state.camPitch + (e.clientY - state.lastY)*0.01));
+          state.lastX=e.clientX; state.lastY=e.clientY;
+        }
+      });
+      cv.addEventListener('click', function(e){
+        var r = cv.getBoundingClientRect(), x=(e.clientX-r.left)*(cv.width/r.width), y=(e.clientY-r.top)*(cv.height/r.height);
+        var hit = state.screenNodes.find(function(sn){ return Math.hypot(sn.x-x, sn.y-y) < 14; });
+        if (hit) { state.selectedNodeId = hit.id; renderRoutePanels(); drawMap(); }
+      });
+      cv.addEventListener('wheel', function(e){ e.preventDefault(); state.zoom = Math.max(0.7, Math.min(3.5, state.zoom * (e.deltaY>0 ? 0.92 : 1.08))); drawMap(); }, { passive: false });
+    }
+    var sl = document.getElementById('sv-step-slider');
+    if (sl) sl.addEventListener('input', function(){ state.stepIdx = Number(sl.value)||0; renderRoutePanels(); });
+    var sim = document.getElementById('sv-3d-sim');
+    if (sim) sim.addEventListener('input', function(){ state.simValue = Number(sim.value); document.getElementById('sv-3d-sim-val').textContent = state.simValue + '%'; });
+    var c3 = document.getElementById('sv-3d-canvas');
+    if (c3) {
+      c3.addEventListener('pointerdown', function(e){ state.drag3d=true; state.lastX=e.clientX; state.lastY=e.clientY; });
+      c3.addEventListener('wheel', function(e){ e.preventDefault(); state.camDist = Math.max(1.3, Math.min(5.0, state.camDist + e.deltaY*0.002)); }, { passive: false });
+    }
+    ['sv-proj','sv-from','sv-to','sv-mode','sv-strategy'].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('change', function(){ window.__svComputeRoute(); });
+    });
+  }, 50);
+
+  window.__svOpen3dTwin = async function() {
+    var panel = document.getElementById('sv-3d-panel');
+    panel.classList.add('open');
+    document.getElementById('sv-3d-title').textContent = '3D Facility Twin: ' + (state.selectedNodeId || 'TX77');
+    if (state.gpuInitialized) return;
+    state.gpuInitialized = true;
+    var canvas = document.getElementById('sv-3d-canvas');
+    var badge = document.getElementById('sv-3d-backend');
+
+    // Decoupled WebGPU WGSL Compute + Render with 48-byte vec4 Vertex alignment
+    if (navigator.gpu) {
+      try {
+        var adapter = await navigator.gpu.requestAdapter();
+        if (adapter) {
+          var device = await adapter.requestDevice();
+          var ctx = canvas.getContext('webgpu');
+          var fmt = navigator.gpu.getPreferredCanvasFormat();
+          ctx.configure({ device: device, format: fmt, alphaMode: 'premultiplied' });
+          badge.textContent = 'WebGPU (Decoupled WGSL Compute+Render · 48B vec4)';
+          var N = 32, count = N * N * 6;
+          var vBuf = device.createBuffer({ size: count * 48, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX });
+          var uBuf = device.createBuffer({ size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          var compWgsl = [
+            'struct Vertex { pos: vec4<f32>, norm: vec4<f32>, colWater: vec4<f32> };',
+            'struct Uni { mvp: mat4x4<f32>, params: vec4<f32> };',
+            '@group(0) @binding(0) var<storage, read_write> verts: array<Vertex>;',
+            '@group(0) @binding(1) var<uniform> u: Uni;',
+            'fn zoneH(gx:f32, gz:f32, sim:f32)->f32{',
+            '  let r1 = sin(gx*4.0)*cos(gz*4.0)*0.12;',
+            '  let rack = select(0.05, 0.34*(0.5+sim*0.8), (abs(gx)<0.55 && abs(gz)<0.55));',
+            '  return r1 + rack;',
+            '}',
+            '@compute @workgroup_size(64) fn cs_main(@builtin(global_invocation_id) id: vec3<u32>){',
+            '  let i = id.x; if (i >= ' + (N*N) + 'u) { return; }',
+            '  let ix = i % ' + N + 'u; let iz = i / ' + N + 'u;',
+            '  let dx = 2.0/' + N + '.0; let x0 = -1.0 + f32(ix)*dx; let z0 = -1.0 + f32(iz)*dx;',
+            '  let sim = u.params.x;',
+            '  let h00=zoneH(x0,z0,sim); let h10=zoneH(x0+dx,z0,sim); let h01=zoneH(x0,z0+dx,sim); let h11=zoneH(x0+dx,z0+dx,sim);',
+            '  let isRack = (abs(x0)<0.5 && abs(z0)<0.5);',
+            '  let c = select(vec4<f32>(0.08,0.22,0.42,1.0), vec4<f32>(0.10,0.68,0.85,1.0), isRack);',
+            '  let base = i * 6u;',
+            '  verts[base+0u] = Vertex(vec4<f32>(x0,h00,z0,1.0), vec4<f32>(0.0,1.0,0.0,0.0), c);',
+            '  verts[base+1u] = Vertex(vec4<f32>(x0+dx,h10,z0,1.0), vec4<f32>(0.0,1.0,0.0,0.0), c);',
+            '  verts[base+2u] = Vertex(vec4<f32>(x0,h01,z0+dx,1.0), vec4<f32>(0.0,1.0,0.0,0.0), c);',
+            '  verts[base+3u] = Vertex(vec4<f32>(x0+dx,h10,z0,1.0), vec4<f32>(0.0,1.0,0.0,0.0), c);',
+            '  verts[base+4u] = Vertex(vec4<f32>(x0+dx,h11,z0+dx,1.0), vec4<f32>(0.0,1.0,0.0,0.0), c);',
+            '  verts[base+5u] = Vertex(vec4<f32>(x0,h01,z0+dx,1.0), vec4<f32>(0.0,1.0,0.0,0.0), c);',
+            '}'
+          ].join('\n');
+          var rendWgsl = [
+            'struct Uni { mvp: mat4x4<f32>, params: vec4<f32> };',
+            '@group(0) @binding(0) var<uniform> u: Uni;',
+            'struct VO { @builtin(position) p: vec4<f32>, @location(0) col: vec4<f32> };',
+            '@vertex fn vs_main(@location(0) pos: vec4<f32>, @location(1) norm: vec4<f32>, @location(2) col: vec4<f32>) -> VO {',
+            '  var o: VO; o.p = u.mvp * vec4<f32>(pos.xyz, 1.0); o.col = col * (0.65 + pos.y*1.2); return o;',
+            '}',
+            '@fragment fn fs_main(i: VO) -> @location(0) vec4<f32> { return vec4<f32>(i.col.rgb, 1.0); }'
+          ].join('\n');
+          var cMod = device.createShaderModule({ code: compWgsl });
+          var rMod = device.createShaderModule({ code: rendWgsl });
+          var cBgl = device.createBindGroupLayout({ entries: [
+            { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+            { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } }
+          ]});
+          var rBgl = device.createBindGroupLayout({ entries: [
+            { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform' } }
+          ]});
+          var cPipe = device.createComputePipeline({ layout: device.createPipelineLayout({ bindGroupLayouts: [cBgl] }), compute: { module: cMod, entryPoint: 'cs_main' } });
+          var rPipe = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [rBgl] }),
+            vertex: { module: rMod, entryPoint: 'vs_main', buffers: [{ arrayStride: 48, attributes: [
+              { shaderLocation: 0, offset: 0, format: 'float32x4' },
+              { shaderLocation: 1, offset: 16, format: 'float32x4' },
+              { shaderLocation: 2, offset: 32, format: 'float32x4' }
+            ]}]},
+            fragment: { module: rMod, entryPoint: 'fs_main', targets: [{ format: fmt }] },
+            primitive: { topology: 'triangle-list' }
+          });
+          var cBg = device.createBindGroup({ layout: cBgl, entries: [{ binding:0, resource:{buffer:vBuf}}, { binding:1, resource:{buffer:uBuf}}] });
+          var rBg = device.createBindGroup({ layout: rBgl, entries: [{ binding:0, resource:{buffer:uBuf}}] });
+          function frameGpu(){
+            if (!panel.classList.contains('open')) { requestAnimationFrame(frameGpu); return; }
+            var cy=Math.cos(state.camYaw), sy=Math.sin(state.camYaw), cp=Math.cos(state.camPitch), sp=Math.sin(state.camPitch);
+            var arr = new Float32Array(20);
+            arr[0]=cy; arr[1]=sy*sp; arr[2]=-sy*cp; arr[3]=0;
+            arr[4]=0; arr[5]=cp; arr[6]=sp; arr[7]=0;
+            arr[8]=sy; arr[9]=-cy*sp; arr[10]=cy*cp; arr[11]=0;
+            arr[12]=0; arr[13]=-0.15; arr[14]=state.camDist*0.5; arr[15]=1.15;
+            arr[16]=state.simValue/100;
+            device.queue.writeBuffer(uBuf, 0, arr);
+            var enc = device.createCommandEncoder();
+            var cpPass = enc.beginComputePass(); cpPass.setPipeline(cPipe); cpPass.setBindGroup(0, cBg); cpPass.dispatchWorkgroups(Math.ceil((N*N)/64)); cpPass.end();
+            var rPass = enc.beginRenderPass({ colorAttachments:[{ view: ctx.getCurrentTexture().createView(), loadOp:'clear', clearValue:{r:0.01,g:0.02,b:0.05,a:1}, storeOp:'store' }] });
+            rPass.setPipeline(rPipe); rPass.setBindGroup(0, rBg); rPass.setVertexBuffer(0, vBuf); rPass.draw(count); rPass.end();
+            device.queue.submit([enc.finish()]);
+            requestAnimationFrame(frameGpu);
+          }
+          requestAnimationFrame(frameGpu);
+          return;
+        }
+      } catch(err) {}
+    }
+    // WebGL2 GLSL ES 3.00 Automatic Fallback (e.g., file:// non-SecureContext)
+    badge.textContent = 'WebGL2 (GLSL ES 3.00 Automatic Fallback)';
+    var gl = canvas.getContext('webgl2');
+    if (!gl) { badge.textContent = '2D Canvas Isometric Fallback'; return; }
+    var vs = '#version 300 es\nin vec2 p; uniform float sim; out vec3 vCol;\nvoid main(){ float r = (abs(p.x)<0.55&&abs(p.y)<0.55)? (0.18+sim*0.35) : 0.03; vCol = (r>0.1)?vec3(0.22,0.74,0.97):vec3(0.08,0.18,0.34); gl_Position=vec4(p.x*0.85, p.y*0.48 + r - 0.15, 0.0, 1.0); }';
+    var fs = '#version 300 es\nprecision mediump float; in vec3 vCol; out vec4 o;\nvoid main(){ o = vec4(vCol, 1.0); }';
+    function sh(t, s){ var x=gl.createShader(t); gl.shaderSource(x,s); gl.compileShader(x); return x; }
+    var prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+    var verts=[]; var N=14;
+    for(var ix=0;ix<N;ix++) for(var iy=0;iy<N;iy++){
+      var x0=-1+ix*(2/N), y0=-1+iy*(2/N), d=2/N;
+      verts.push(x0,y0, x0+d,y0, x0,y0+d, x0+d,y0, x0+d,y0+d, x0,y0+d);
+    }
+    var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    var uSim = gl.getUniformLocation(prog, 'sim');
+    function frameGl(){
+      if (panel.classList.contains('open')) {
+        gl.clearColor(0.01,0.02,0.05,1); gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.uniform1f(uSim, state.simValue/100);
+        gl.drawArrays(gl.TRIANGLES, 0, verts.length/2);
+      }
+      requestAnimationFrame(frameGl);
+    }
+    requestAnimationFrame(frameGl);
+  };
+
+  function renderPcatSection() {
+    var pi = getPcatIntel(), sum = pi.enterpriseSummaryR12 || {};
+    var kpiEl = document.getElementById('sv-pcat-kpis');
+    if (kpiEl) {
+      kpiEl.innerHTML =
+        '<div><span style="color:#94a3b8;">R12 Customers</span><br><strong>'+Number(sum.activeCustomers||283373).toLocaleString()+'</strong></div>'+
+        '<div><span style="color:#94a3b8;">Active PCATs</span><br><strong>'+(sum.activePcats||724)+'</strong></div>'+
+        '<div><span style="color:#94a3b8;">R12 Enterprise GSAR</span><br><strong style="color:#34d399;">$'+((Number(sum.totalGsar||5909911025)/1e9).toFixed(2))+'B</strong></div>'+
+        '<div><span style="color:#94a3b8;">Recon Variance</span><br><strong>&le;'+(pi.reconciliation?pi.reconciliation.variancePct:0.0062)+'%</strong></div>';
+    }
+    document.getElementById('sv-pcat-tbody').innerHTML = (pi.topPcats||[]).map(function(p){
+      return '<tr><td><strong>'+p.pcat+'</strong></td><td>'+p.desc+'</td><td><strong>'+p.tier+'</strong></td><td>'+p.fy20Tier+'</td><td>$'+Math.round(p.r12Gsar).toLocaleString()+'</td><td>'+Math.round(p.compScore).toLocaleString()+'</td><td>+'+p.yoyPct+'%</td></tr>';
+    }).join('');
+    document.getElementById('sv-rel-tbody').innerHTML = (pi.topWinningRelationships||[]).map(function(r){
+      return '<tr><td>#'+r.rank+'</td><td>'+r.name+'</td><td><strong>'+r.tier+'</strong></td><td>$'+Math.round(r.r12Gsar).toLocaleString()+'</td><td>+'+r.yoyPct+'%</td><td>'+r.primaryPcat+'</td></tr>';
+    }).join('');
+  }
+
+  window.__svEvaluatePcat = async function() {
+    var pcatId = document.getElementById('sv-eval-pcat').value || '0014';
+    var gsar = Number(document.getElementById('sv-eval-gsar').value || 0);
+    var units = Number(document.getElementById('sv-eval-units').value || 0);
+    var lines = Number(document.getElementById('sv-eval-lines').value || 0);
+    var compScore = Number((Math.max(0, gsar)*0.50 + Math.max(0, units)*0.30 + lines*0.20).toFixed(2));
+    var tier = compScore >= 15000000 ? 'A' : (compScore >= 3500000 ? 'B' : (compScore >= 750000 ? 'C' : 'D'));
+    var res = { pcatId: pcatId, compScore: compScore, paretoTier: tier, slottingZone: tier==='A'?'GOLDEN_A_PRIMARY':'VELOCITY_B_FORWARD', horizonAdjustmentDays: tier==='A'?4:(tier==='B'?2:0), mandatesRequired: 0 };
+    try {
+      if (location.protocol === 'http:' || location.protocol === 'https:') {
+        var r = await fetch(getApiBase() + '/api/v1/osq/pcat/evaluate', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ pcatId: pcatId, gsar: gsar, units: units, lines: lines }) });
+        if (r.ok) {
+          var j = await r.json();
+          if (j && j.relational && j.relational.lastPcatEvaluation) res = j.relational.lastPcatEvaluation;
+        }
+      }
+    } catch(e) {}
+    document.getElementById('sv-eval-out').textContent = JSON.stringify(res, null, 2);
+  };
+
+  window.__svFetchParquetManifest = async function() {
+    var out = document.getElementById('sf-sql-output');
+    try {
+      var r = await fetch(getApiBase() + '/api/v1/osq/internalized/parquet-manifest');
+      var j = await r.json();
+      document.getElementById('sv-parquet-status').textContent = 'Synced Parquet/Gzip Manifest: raw=' + j.rawBytes + 'B -> compressed=' + j.compressedBytes + 'B (' + j.compressionRatio + 'x), Views=' + (j.views||[]).join(', ');
+      out.textContent = JSON.stringify({ engine: j.engine, parquetCompression: j.parquetCompression, rawBytes: j.rawBytes, compressedBytes: j.compressedBytes, compressionRatio: j.compressionRatio, snowflakeSqlApiV2: j.snowflakeSqlApiV2 }, null, 2);
+    } catch(e) {
+      document.getElementById('sv-parquet-status').textContent = 'Offline mode active: using embedded /*__INTERNALIZED_STATE_START__*/ snapshot.';
+    }
+  };
+
+  window.__svExportBinaryEnvelope = async function() {
+    var payloadStr = JSON.stringify({ exportedAt: new Date().toISOString(), pcatVelocityIntelligence: getPcatIntel(), sveedlyGisNetwork: getNetwork() });
+    var blob;
+    if ('CompressionStream' in window) {
+      var cs = new CompressionStream('gzip');
+      var w = cs.writable.getWriter();
+      w.write(new TextEncoder().encode(payloadStr));
+      w.close();
+      blob = await new Response(cs.readable).blob();
+    } else {
+      blob = new Blob([payloadStr], { type: 'application/json' });
+    }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'osq_internalized_snapshot.json.gz'; a.click();
+  };
+
+  window.__svRunLocalFilter = function() {
+    var pi = getPcatIntel();
+    document.getElementById('sf-sql-output').textContent = JSON.stringify({
+      source: 'INTERNALIZED_OFFLINE_PARQUET_EQUIVALENT',
+      enterpriseSummaryR12: pi.enterpriseSummaryR12,
+      topPcatsSample: (pi.topPcats||[]).slice(0, 5),
+      reconciliation: pi.reconciliation
+    }, null, 2);
+  };
+
+  window.__svRunSnowflakeSqlV2 = async function() {
+    var acct = (document.getElementById('sf-acct-inp').value || '').trim();
+    var token = (document.getElementById('sf-pat-token').value || '').trim();
+    var authType = document.getElementById('sf-auth-type').value;
+    var sqlText = document.getElementById('sf-sql-box').value;
+    var out = document.getElementById('sf-sql-output');
+    if (!acct || !token) {
+      out.textContent = 'Supply Snowflake Account + RAM-Only Token for live /api/v2/statements execution (no credentials are ever saved). Falling back to internalized local query...';
+      return;
+    }
+    var url = 'https://' + acct + '.snowflakecomputing.com/api/v2/statements';
+    try {
+      out.textContent = 'Submitting statement to ' + url + ' ...';
+      var res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': 'Bearer ' + token,
+          'X-Snowflake-Authorization-Token-Type': authType
+        },
+        body: JSON.stringify({ statement: sqlText, timeout: 120, resultSetMetaData: { format: 'jsonv2' } })
+      });
+      var data = await res.json();
+      while (res.status === 202 && data && data.statementHandle) {
+        await new Promise(function(ok){ setTimeout(ok, 1000); });
+        res = await fetch(url + '/' + data.statementHandle, { headers: { 'Authorization': 'Bearer ' + token, 'X-Snowflake-Authorization-Token-Type': authType } });
+        data = await res.json();
+      }
+      var rows = data.data || [];
+      var partInfo = (data.resultSetMetaData && data.resultSetMetaData.partitionInfo) ? data.resultSetMetaData.partitionInfo : [];
+      for (var pi = 1; pi < partInfo.length; pi++) {
+        var pr = await fetch(url + '/' + data.statementHandle + '?partition=' + pi, { headers: { 'Authorization': 'Bearer ' + token, 'X-Snowflake-Authorization-Token-Type': authType } });
+        var pj = await pr.json();
+        if (pj && pj.data) rows = rows.concat(pj.data);
+      }
+      out.textContent = JSON.stringify({ ok: true, rowCount: rows.length, partitions: partInfo.length || 1, preview: rows.slice(0, 10) }, null, 2);
+    } catch (err) {
+      out.textContent = 'Live Snowflake SQL v2 call note: ' + (err && err.message ? err.message : String(err)) + ' (Enable CORS / Local Bridge or query internalized state locally).';
+    }
+  };
+
+  window.saveInternalizedOfflineHtmlSnapshot = function() {
+    var clone = document.documentElement.cloneNode(true);
+    var sec = clone.querySelector('#sf-pat-token');
+    if (sec) { sec.value = ''; sec.setAttribute('value', ''); }
+    clone.querySelectorAll('[data-ephemeral-secret="true"]').forEach(function(el){ el.value = ''; el.setAttribute('value', ''); });
+    var snapPayload = {
+      version: '2.7.0',
+      savedAt: new Date().toISOString(),
+      parquetCompression: 'ZSTD',
+      pcatVelocityIntelligence: getPcatIntel(),
+      sveedlyGisNetwork: getNetwork()
+    };
+    var scriptTag = clone.querySelector('#osq-internalized-blobs');
+    if (scriptTag) {
+      scriptTag.textContent = '\n/*__INTERNALIZED_STATE_START__*/window.__OSQ_INTERNALIZED_BLOBS__=' + JSON.stringify(snapPayload) + ';/*__INTERNALIZED_STATE_END__*/\n';
+    }
+    var htmlOut = '<!DOCTYPE html>\n' + clone.outerHTML;
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([htmlOut], { type: 'text/html;charset=utf-8' }));
+    a.download = 'HDS_OSQ_Sveedly_Offline_Snapshot_' + new Date().toISOString().slice(0,10) + '.html';
+    a.click();
+  };
+})();
+</script>
+<!-- SVEEDLY_INTERNALIZED_STUDIO_END -->
 </body>
 </html>

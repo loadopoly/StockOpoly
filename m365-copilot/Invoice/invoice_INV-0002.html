@@ -202,7 +202,7 @@
 
   <div class="no-print-bar">
     <div>
-      <strong>Loadopoly LLC — Invoice INV-0002 (CPQ Replacement Req Walkthru &amp; SOTA CRM Suite)</strong>
+      <strong>Loadopoly LLC — Invoice INV-0002 (Week of 11/23–11/25/2026: CPQ/CRM, TX03/TX77 Kitting &amp; HolonHubLive v0.29.0 / v2.4.0)</strong>
     </div>
     <div>
       <button class="btn" onclick="window.print()">Print to PDF / Submit</button>
@@ -216,7 +216,7 @@
       <div class="invoice-title-block">
         <div class="invoice-title">Invoice</div>
         <div class="meta-line"><strong>Invoice Number:</strong> INV-0002</div>
-        <div class="meta-line"><strong>Invoice Date:</strong> 11/23/2026</div>
+        <div class="meta-line"><strong>Invoice Date:</strong> 11/25/2026</div>
       </div>
     </div>
 
@@ -250,19 +250,16 @@
         </tr>
       </thead>
       <tbody>
-        <!-- Item 1: Walkthru and Architecture -->
+        <!-- Item 1: 11/23 CPQ Walkthru, SOTA CRM Suite & FlexLogic Integration -->
         <tr>
           <td class="td-desc">
             <div class="item-header">11/23/2026 10:00 - 18:30, General</div>
-            <div class="item-subtext">CPQ Replacement Requirements Walkthrough &amp; SOTA CRM Suite Implementation:
-• Aligned architecture to meeting recording (CPQ Replacement - Req walkthru-20261123_100204, Snehal Patel)
+            <div class="item-subtext">CPQ Replacement Walkthrough, SOTA CRM Suite &amp; FlexLogic Heuristics Integration:
+• Aligned architecture to meeting recording (CPQ Replacement - Req walkthru-20261123_100204, Snehal Patel) and attended Outbound Visibility Pilot &amp; Kitting Logic New Plant ID sessions
 • Analyzed and resolved 62 Open Questions &amp; Gaps (OQ-1..24, GAP-001..014) from UQ_CPQ-Focused-Requirements_Final.xlsx
-• Built standalone SOTA CRM + Holon Budget Tool + CPQ Suite (x_CRM.html) with 6 comprehensive modules
-• Engineered Holon CAPEX Budgeting engine with Multi-Option Generation (MOG) comparison (BDG-MOG-TEMPLATE-01)
-• Delivered CPQ Quote Studio handling >300 line scalability, Hospitality multipliers, and Pro Forma invoicing
-• Implemented Customer ROF staged ordering and Project Execution API handoff (CPQ-58, PI-12)
-• Upgraded x_OSQ.html to v2.2.0 with Tab 16 Holon Budget &amp; CPQ Studio and dual-screen synchronization
-• Rebuilt and validated HubCore declarative agent package (HubCore.zip v1.0.14) with 136 verified entries</div>
+• Built standalone SOTA CRM + Holon CAPEX Budget Tool + CPQ Suite (x_CRM.html) with 7 modules (CRM 360, LiDAR Walkthrough, MOG Budgeting, >300-line CPQ Studio, ROF Staged Release, x_OSQ Bridge, Heuristics &amp; FlexLogic Studio)
+• Synthesized Daniel Kallas &amp; James Miller SAP FlexLogic kitting transcripts into Universal Supply Chain &amp; SCB heuristics in x_OSQ.html v2.2.0
+• Packaged initial turnkey release (HDS-CPQ-OSQ-Suite-v2.2.0.zip + Build-HdsProductRelease.ps1) and rebuilt HubCore.zip through v1.0.19 (x_deepmap v1.1.0 + x_osq v2.2.0)</div>
           </td>
           <td>$110.00</td>
           <td>00:00</td>
@@ -271,14 +268,65 @@
           <td><strong>$935.00</strong></td>
         </tr>
 
+        <!-- Item 2: 11/24 TX03/TX77 Kitting Meetings, rADMIN Briefing Suite & Repo Governance -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/24/2026 08:15 - 17:15, General</div>
+            <div class="item-subtext">TX03/TX77 Kitting &amp; EPMO Alignment, rADMIN Briefing Suite &amp; Repository Governance:
+• Participated in and synthesized White Paper Working Session, TX03/TX77 Kitting (3 sessions), EPMO Supply Chain Update, Outbound Visibility Pilot Alignment, and New Braunfels RenoPlus Agenda Planning
+• Engineered interactive TX03_TX77_rADMIN_Briefing_Suite.html (InBrief, Daily Update Brief, Outbrief with drill-down time segments &amp; recitation talking points) plus Outbrief-Aligned and Requirements-Agenda editions
+• Aligned briefing suite with Daniel Kallas White Paper (TX03_TX77_Kitting_White_Paper.docx) and Dallas_Kitting_New_Plant_ID_Operational_Review.xlsx; drafted Outbrief Teams invite itinerary
+• Established structured Git baselines for DeepWork and VS-Code-main; configured and verified chrome-devtools-mcp browser tooling</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:30</td>
+          <td><strong>08:30</strong></td>
+          <td>00:00</td>
+          <td><strong>$935.00</strong></td>
+        </tr>
+
+        <!-- Item 3: 11/24 Evening HolonHubLive Migration & TX03/TX77 Full-Stack Architecture -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/24/2026 17:25 - 22:55, General</div>
+            <div class="item-subtext">HolonHubLive (:8900) Migration, TX03/TX77 Physical Fulfillment Architecture &amp; Stockopoly Spatial Bridge (v0.29.0 / v2.4.0):
+• Renamed OsqLiveNetwork to HolonHubLive across configs, SSE/BroadcastChannel (x_holonhub_live_v2), ephemeral store (holonhub_live_temp.json), and Start-HolonHubLive.ps1
+• Implemented Direct SAP API Time-Phased QOH (T+0..T+14; Snowflake locked to analytical-export-only) and Unified Physical Inventory Marketplace with Weighted Greedy Dijkstra across 25 DCs (prohibiting virtual bins TX03-in-TX77 / NJ22-in-PA50 with HTTP 400)
+• Engineered Probabilistic Stockout Guardrails (2σ@10d / 3σ@6d), Split Quote Lifecycle, Modular BOM flattening (multi_org_bom.py), Same-Day Duplicate STO 409 Guard, and in-app credit-hold RDD adjustment
+• Delivered IFR Auto-PO, Cancel-to-PO-Reduction Receiving Quarantine, Rust RFID Nodal Map (IS-*/CS-* EMA edge weights), Printable Floor Kanban, QUIPU Note Classifier, Stockopoly Spatial Bridge (spatial.py + authz.py), and Bounded SAP Signal Guard (blocking RAW_INVENTORY_ADJUST with HTTP 403)
+• Staged PROD/UAT Hub_v10.html and Loadopoly-Portal (index.html, x_OSQ.html, x_CRM.html), rebuilt HubCore.zip (v1.0.22), and updated APP_RECREATION.md, HUB_APP_RECREATION.md, RELEASE_NOTES.md &amp; DEEPWORK_COMPLETED_MAP.md</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td><strong>05:30</strong></td>
+          <td>00:00</td>
+          <td><strong>$605.00</strong></td>
+        </tr>
+
+        <!-- Item 4: 11/25 Turnkey Suite Release, Multi-Repo Versioning & Cyber-Physical Plan -->
+        <tr>
+          <td class="td-desc">
+            <div class="item-header">11/25/2026 09:15 - 12:15, General</div>
+            <div class="item-subtext">Turnkey Suite Release (v2.2.0), Multi-Repo Versioning &amp; Consolidated Cyber-Physical Architecture Plan:
+• Rebuilt, hashed, and verified portable HDS-CPQ-OSQ-Suite-v2.2.0.zip (902,160 bytes, RELEASE_MANIFEST.json, SHA256SUMS.txt, Start-Suite.ps1, Verify-Suite.ps1, executive_brief.html, suite.html)
+• Finalized and committed DeepWork v2.4.0 (22d9d23, 31 files) and VS-Code-main v0.29.0 (78afed2, 26 files) with updated ARCHITECTURE.md, APP_RECREATION.md, HUBCORE_DEPLOYMENT.md, and hub_workspace.json
+• Authored Consolidated Cyber-Physical Interaction &amp; 4-Tier Single-Writer Data I/O Plan bridging Physical Edge (RFID, Bakugo, Vision, Stockopoly), HolonHubLive :8900, HubCore :8000, QUIPU/SCB, SAP S/4, and M365 Copilot (5-Phase Implementation Plan including 7th Chain Return)</div>
+          </td>
+          <td>$110.00</td>
+          <td>00:00</td>
+          <td><strong>03:00</strong></td>
+          <td>00:00</td>
+          <td><strong>$330.00</strong></td>
+        </tr>
+
         <!-- Subtotal Row -->
         <tr class="subtotal-row">
           <td class="td-desc" style="text-align: right; padding-right: 20px;">Subtotal:</td>
           <td></td>
+          <td>00:30</td>
+          <td>25:30</td>
           <td>00:00</td>
-          <td>08:30</td>
-          <td>00:00</td>
-          <td>$935.00</td>
+          <td>$2,805.00</td>
         </tr>
       </tbody>
     </table>
@@ -288,7 +336,7 @@
       <div class="thank-you">Thank you for your business!</div>
       <div class="total-block">
         <div class="total-label">Total:</div>
-        <div class="total-val">$935.00</div>
+        <div class="total-val">$2,805.00</div>
       </div>
     </div>
 

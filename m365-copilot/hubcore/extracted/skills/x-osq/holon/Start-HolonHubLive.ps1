@@ -30,6 +30,8 @@ param(
     [string]$HostIp = '127.0.0.1',
     [string]$HtmlPath = '',
     [string]$CrmHtmlPath = '',
+    [string]$SlotHtmlPath = '',
+    [string]$PortfolioHtmlPath = '',
     [string]$RelationalPath = '',
     [string]$MirrorRelationalPath = '',
     [string]$TempPath = '',
@@ -57,6 +59,18 @@ if (-not $CrmHtmlPath) {
     $crm2 = Join-Path $VsCodeMainDefault 'PROD\x_CRM.html'
     $crm3 = Join-Path $VsCodeMainDefault 'Loadopoly-Portal\x_CRM.html'
     $CrmHtmlPath = if (Test-Path $crm1) { $crm1 } elseif (Test-Path $crm2) { $crm2 } else { $crm3 }
+}
+if (-not $SlotHtmlPath) {
+    $slot1 = Join-Path $OsqRoot 'x_SLOT.html'
+    $slot2 = Join-Path $VsCodeMainDefault 'PROD\x_SLOT.html'
+    $slot3 = Join-Path $VsCodeMainDefault 'Loadopoly-Portal\x_SLOT.html'
+    $SlotHtmlPath = if (Test-Path $slot1) { $slot1 } elseif (Test-Path $slot2) { $slot2 } else { $slot3 }
+}
+if (-not $PortfolioHtmlPath) {
+    $p1 = Join-Path $OsqRoot 'x_PORTFOLIO.html'
+    $p2 = Join-Path (Split-Path -Parent $OsqRoot) 'sc-portfolio\x_PORTFOLIO.html'
+    $p3 = Join-Path $VsCodeMainDefault 'PROD\x_PORTFOLIO.html'
+    $PortfolioHtmlPath = if (Test-Path $p1) { $p1 } elseif (Test-Path $p2) { $p2 } else { $p3 }
 }
 if (-not $RelationalPath) {
     $candidate = Join-Path $VsCodeMainDefault 'Data\hub\osq_relational_store.json'
@@ -213,6 +227,16 @@ if ($SelfTest) {
     if (-not $closedBlocked) { throw "Expected HTTP 400 when creating opportunity on Closed account ACC-CLOSED-99" }
     Write-Host "  [PASS] Relational CPQ-1 Closed Account rule enforced (HTTP 400)" -ForegroundColor Green
 
+    $obTest = Invoke-RestMethod -Uri "$base/api/v1/osq/outbox?sinceCursor=0" -Method Get
+    $null = Invoke-RestMethod -Uri "$base/api/v1/osq/stockopoly/slot-lookup" -Method Post -ContentType 'application/json' -Body '{"sku":"SKU-HVAC-3001","dc":"TX03","simulateDrift":true}'
+    $pwTest = Invoke-RestMethod -Uri "$base/api/v1/osq/pathways" -Method Get
+    $dirTest = Invoke-RestMethod -Uri "$base/api/v1/osq/directives?status=open" -Method Get
+    if (-not $obTest.ok -or -not $pwTest.ok -or $pwTest.returnChainOwner -ne 'return-quarantine-governance' -or @($dirTest.directives).Count -lt 1) {
+        throw "Outbox / Pathways / Directives SelfTest failed"
+    }
+    Write-Host ("  [PASS] Outbox (cursor={0}), Pathways (sys={1}) & Directives (open={2}) verified" -f `
+        $obTest.cursor, @($pwTest.systemic).Count, @($dirTest.directives).Count) -ForegroundColor Green
+
     Write-Host "All Multi-User Network Server checks passed.`n" -ForegroundColor Green
     if (-not $ServeForeground) { exit 0 }
 }
@@ -225,6 +249,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -248,6 +273,8 @@ namespace HolonHubLive
         private readonly int _port;
         private readonly string _htmlPath;
         private readonly string _crmHtmlPath;
+        private readonly string _slotHtmlPath;
+        private readonly string _portfolioHtmlPath;
         private readonly string _relPath;
         private readonly string _mirrorPath;
         private readonly string _tempPath;
@@ -285,11 +312,23 @@ namespace HolonHubLive
         }
 
         public Server(string host, int port, string htmlPath, string crmHtmlPath, string relPath, string mirrorPath, string tempPath)
+            : this(host, port, htmlPath, crmHtmlPath, "", relPath, mirrorPath, tempPath)
+        {
+        }
+
+        public Server(string host, int port, string htmlPath, string crmHtmlPath, string slotHtmlPath, string relPath, string mirrorPath, string tempPath)
+            : this(host, port, htmlPath, crmHtmlPath, slotHtmlPath, "", relPath, mirrorPath, tempPath)
+        {
+        }
+
+        public Server(string host, int port, string htmlPath, string crmHtmlPath, string slotHtmlPath, string portfolioHtmlPath, string relPath, string mirrorPath, string tempPath)
         {
             _host = host;
             _port = port;
             _htmlPath = htmlPath;
             _crmHtmlPath = crmHtmlPath ?? "";
+            _slotHtmlPath = slotHtmlPath ?? "";
+            _portfolioHtmlPath = portfolioHtmlPath ?? "";
             _relPath = relPath;
             _mirrorPath = mirrorPath;
             _tempPath = tempPath;
@@ -317,6 +356,17 @@ namespace HolonHubLive
         private static string Sha256Hex(string input)
         {
             using (var sha = SHA256.Create())
+            {
+                byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(input ?? ""));
+                var sb = new StringBuilder(hash.Length * 2);
+                foreach (byte b in hash) sb.Append(b.ToString("x2"));
+                return sb.ToString();
+            }
+        }
+
+        private static string Sha1Hex(string input)
+        {
+            using (var sha = SHA1.Create())
             {
                 byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(input ?? ""));
                 var sb = new StringBuilder(hash.Length * 2);
@@ -478,6 +528,24 @@ namespace HolonHubLive
                 { "registeredAt", UtcNowIso() },
                 { "leaseExpiresAt", leaseExp },
                 { "leaseExpiresEpoch", nowEpoch + 300 }
+            };
+            _registrations["x_sc_portfolio"] = new Dictionary<string, object>
+            {
+                { "registrationId", "REG-XSCP-NODEA-01" },
+                { "holonId", "x_sc_portfolio" },
+                { "instanceId", "x_sc_portfolio-node-a-01" },
+                { "homeNodeId", HomeNodeId },
+                { "version", "1.1.0" },
+                { "status", "ACTIVE" },
+                { "routable", true },
+                { "capabilities", new ArrayList(new[] { "scp.portfolio-governance", "scp.hub-optimization", "scp.plant-id-cutover", "scp.uhi-cube-relief", "scp.four-wall-execution", "scp.revrec-hu-flo", "scp.graph-attribution" }) },
+                { "grantedScopes", new ArrayList(new[] { "osq.read", "osq.write", "analytics.duckdb.read", "process.studio.submit_task" }) },
+                { "healthEndpoint", "/api/v1/hubcore/portfolio/summary" },
+                { "artifactHash", CanonicalHash(new Dictionary<string, object> { { "holonId", "x_sc_portfolio" }, { "version", "1.1.0" } }) },
+                { "registeredAt", UtcNowIso() },
+                { "leaseExpiresAt", leaseExp },
+                { "leaseExpiresEpoch", nowEpoch + 300 },
+                { "reason", "FY26/FY27 SC Portfolio Holon registered & healthy" }
             };
 
             _meshState = new Dictionary<string, object>
@@ -643,7 +711,11 @@ namespace HolonHubLive
                         { "connectors", new ArrayList() },
                         { "changes", new ArrayList() },
                         { "snapshots", new ArrayList() },
-                        { "events", new ArrayList() }
+                        { "events", new ArrayList() },
+                        { "pathwaySummary", new Dictionary<string, object>() },
+                        { "bodyDirectives", new ArrayList() },
+                        { "bodyFeedback", new ArrayList() },
+                        { "m365HandoffQueue", new ArrayList() }
                     };
                     AtomicWrite(_relPath, _relational);
                 }
@@ -671,6 +743,10 @@ namespace HolonHubLive
                 if (!_relational.ContainsKey("lastHeuristicsEvaluation") || _relational["lastHeuristicsEvaluation"] == null)
                 {
                     EvaluateHeuristicsOrder(null);
+                }
+                else
+                {
+                    RefreshPathwaysAndDirectives("bootstrap");
                 }
                 InitControlPlaneState();
                 ExportWatermarkSnapshot("system", "bootstrap");
@@ -749,6 +825,13 @@ namespace HolonHubLive
             if (!ful.ContainsKey("requireSaveReopenUnitNumber")) ful["requireSaveReopenUnitNumber"] = true;
             if (!ful.ContainsKey("dailyZstockNegativeReview")) ful["dailyZstockNegativeReview"] = true;
             if (!ful.ContainsKey("outboundPrintDateValidation")) ful["outboundPrintDateValidation"] = true;
+            if (!ful.ContainsKey("txk7DakitBridgeEnabled")) ful["txk7DakitBridgeEnabled"] = true;
+            if (!ful.ContainsKey("dcAFirstPickGovernance")) ful["dcAFirstPickGovernance"] = true;
+            if (!ful.ContainsKey("excludeInterimStorageTypes851_916_500")) ful["excludeInterimStorageTypes851_916_500"] = true;
+            if (!ful.ContainsKey("exactDirectedPickNoOverpick")) ful["exactDirectedPickNoOverpick"] = true;
+            if (!ful.ContainsKey("requireUomDescriptionChildBins")) ful["requireUomDescriptionChildBins"] = true;
+            if (!ful.ContainsKey("requireBlindsPreStagingToGate")) ful["requireBlindsPreStagingToGate"] = true;
+            if (!ful.ContainsKey("enforceKittingLl01RedlineAndMarriageBucket")) ful["enforceKittingLl01RedlineAndMarriageBucket"] = true;
             if (!ful.ContainsKey("unifiedMarketplaceDijkstra")) ful["unifiedMarketplaceDijkstra"] = true;
             if (!ful.ContainsKey("dijkstraTrafficWeightFactor")) ful["dijkstraTrafficWeightFactor"] = 1.0;
             if (!ful.ContainsKey("ctoSeasonalityThreshold")) ful["ctoSeasonalityThreshold"] = 0.65;
@@ -770,11 +853,11 @@ namespace HolonHubLive
             var net = EnsureList(hc, "kittingDcNetwork");
             if (net.Count == 0)
             {
-                net.Add(DefaultHeuristicsNetworkListEntry("GA02", "Atlanta Kitting Hub", true, 74, new[] { "NC34", "AL04", "FL08" }, "18:00 EST", 1));
-                net.Add(DefaultHeuristicsNetworkListEntry("TX03", "Dallas Kitting Hub", true, 88, new[] { "TX77", "OK12" }, "17:30 CST", 1));
-                net.Add(DefaultHeuristicsNetworkListEntry("IL30", "Chicago Kitting Hub", true, 71, new[] { "MN55", "MO18", "OH24" }, "18:00 CST", 1));
+                net.Add(DefaultHeuristicsNetworkListEntry("GA02", "Atlanta Kitting Hub", true, 74, new[] { "GA07", "NC34", "AL04", "FL08" }, "18:00 EST", 1));
+                net.Add(DefaultHeuristicsNetworkListEntry("TX03", "Flower Mound Kitting Hub (Dallas Campus WM DA1)", true, 88, new[] { "TX77", "OK12" }, "14:30 CST", 1));
+                net.Add(DefaultHeuristicsNetworkListEntry("IL30", "Chicago/Joliet Kitting Hub (SAP WM)", true, 71, new[] { "IL31", "MN55", "MO18", "OH24" }, "18:00 CST", 1));
                 net.Add(DefaultHeuristicsNetworkListEntry("NJ22", "New Jersey Kitting Hub", true, 86, new[] { "PA15", "MA07", "MD19" }, "17:00 EST", 1));
-                net.Add(DefaultHeuristicsNetworkListEntry("CA20", "Southern CA Kitting Hub", true, 78, new[] { "CA42" }, "18:30 PST", 1));
+                net.Add(DefaultHeuristicsNetworkListEntry("CA20", "Southern CA Kitting Hub", true, 78, new[] { "CA25", "CA42" }, "18:30 PST", 1));
                 net.Add(DefaultHeuristicsNetworkListEntry("FL14", "Orlando Kitting Hub", true, 69, new[] { "FL08", "FL31" }, "18:00 EST", 1));
                 net.Add(DefaultHeuristicsNetworkListEntry("WA09", "Seattle Kitting Hub", false, 65, new[] { "OR11" }, "17:30 PST", 1));
                 net.Add(DefaultHeuristicsNetworkListEntry("AZ17", "Phoenix Kitting Hub", false, 72, new[] { "NV06" }, "18:00 MST", 1));
@@ -834,6 +917,19 @@ namespace HolonHubLive
                 ful["unifiedMarketplaceDijkstra"] = true; ful["expandKitToDcStockedSkus"] = true; ful["trueFloorAtpExclude916AndPastDuePo"] = true;
                 ful["dcLaborCapacityMaxPct"] = 85; ful["modularBomFlattening"] = true; ful["sameDayStoDupGuard"] = true; ful["ifrAutoPoEnabled"] = true;
                 scb["forecastTimePhasingMode"] = "FRONT_LOAD_FIRST_MONDAY"; scb["scbEoqServiceLevelPct"] = 97.5; scb["scbLeadTimeSurvivalQuantile"] = "p95";
+            }
+            else if (presetId == "TX03_TX77_TXK7_DAKIT_BRIDGE")
+            {
+                sla["immediateCheckHorizonDays"] = 10; sla["scheduledRecheckLeadDays"] = 6; sla["standardKittingLeadDays"] = 4; sla["linehaulTransitSlaDays"] = 1;
+                sla["creditHoldAutoShiftRdd"] = true; sla["holdPeeledLinesToRdd"] = true;
+                org["defaultOrgProfile"] = "DALLAS_CAMPUS_TXK7_BRIDGE"; org["salesAreaRouting"] = "SALES_AREA_20_UNIFIED";
+                org["virtualWarehousesAllowed"] = false; org["snowflakeRole"] = "analytical-export-only";
+                ful["defaultFulfillmentMode"] = "RP_KITTED_ZPIR"; ful["peelOffRoutingMode"] = "CONSOLIDATE_LINEHAUL_FIRST";
+                ful["txk7DakitBridgeEnabled"] = true; ful["dcAFirstPickGovernance"] = true; ful["excludeInterimStorageTypes851_916_500"] = true;
+                ful["exactDirectedPickNoOverpick"] = true; ful["requireUomDescriptionChildBins"] = true; ful["requireBlindsPreStagingToGate"] = true;
+                ful["enforceKittingLl01RedlineAndMarriageBucket"] = true; ful["dcLaborCapacityMaxPct"] = 90;
+                ful["expandKitToDcStockedSkus"] = true; ful["trueFloorAtpExclude916AndPastDuePo"] = true;
+                scb["forecastTimePhasingMode"] = "FRONT_LOAD_FIRST_MONDAY"; scb["scbEoqServiceLevelPct"] = 95.0; scb["scbLeadTimeSurvivalQuantile"] = "p90";
             }
         }
 
@@ -1236,6 +1332,7 @@ namespace HolonHubLive
             };
             EnrichTx03Tx77Order(result, q, hc, deepMapEvents);
             _relational["lastHeuristicsEvaluation"] = result;
+            RefreshPathwaysAndDirectives("_evaluate_heuristics_order");
             return result;
         }
 
@@ -1243,8 +1340,11 @@ namespace HolonHubLive
         {
             "GA02|Atlanta Kitting Hub|620|300|1.18|0.86|true",
             "NC34|Charlotte Spoke DC|690|265|1.08|0.72|false",
-            "TX03|Dallas Kitting Hub|420|330|1.26|0.91|true",
-            "TX77|Houston Regional DC|455|395|1.29|0.93|false",
+            "TX03|Flower Mound Kitting Hub (Dallas)|420|330|1.26|0.91|true",
+            "TX77|Mountain Creek Campus DC (Dallas)|428|342|1.18|0.91|false",
+            "CA25|Mira Loma Campus DC (LA)|142|318|1.34|0.93|false",
+            "IL31|Joliet Campus DC (Chicago WM)|532|188|1.22|0.87|false",
+            "GA07|Marietta Auxiliary DC (Atlanta)|614|294|1.16|0.84|false",
             "IL30|Chicago Kitting Hub|535|180|1.24|0.89|true",
             "NJ22|New Jersey Kitting Hub|780|175|1.34|0.96|true",
             "PA15|Philadelphia Spoke DC|750|195|1.21|0.84|false",
@@ -1272,7 +1372,7 @@ namespace HolonHubLive
         {
             "GA02|NC34|4.5|1.12", "GA02|AL04|3.0|1.04", "GA02|FL08|5.5|1.09", "GA02|FL14|7.0|1.14",
             "GA02|TX03|13.0|1.20", "GA02|OH24|9.5|1.14", "NC34|MD19|6.5|1.18", "NC34|PA15|8.0|1.20",
-            "TX03|TX77|4.2|1.28", "TX03|OK12|3.5|1.03", "TX03|CO11|12.5|1.08", "TX03|MO18|10.5|1.10",
+            "TX03|TX77|0.7|1.12", "CA20|CA25|0.8|1.18", "IL30|IL31|0.9|1.15", "GA02|GA07|0.6|1.10", "TX03|OK12|3.5|1.03", "TX03|CO11|12.5|1.08", "TX03|MO18|10.5|1.10",
             "TX03|AZ17|15.0|1.15", "IL30|MN55|6.5|1.06", "IL30|MO18|5.0|1.11", "IL30|OH24|6.0|1.14",
             "NJ22|PA15|2.0|1.32", "NJ22|MA07|4.5|1.26", "NJ22|MD19|3.5|1.25", "CA20|CA42|6.0|1.30",
             "CA20|AZ17|6.0|1.18", "CA20|NV06|7.5|1.10", "FL14|FL08|2.5|1.08", "FL14|FL31|4.0|1.26",
@@ -1464,17 +1564,60 @@ namespace HolonHubLive
                 });
             }
             var rfidList = EnsureList(_relational, "rfidShipments");
+            var dijkstraBest = RunWeightedDijkstra(GetStr(result, "localDc", "NC34"), kittingDc, GetNum(result, "parentKitQty", 10), hc);
+            string recStrategy = (totalConsCost - totalDropCost) <= 15.0 ? "CONSOLIDATED_TRANSFER" : "SPLIT_DROPSHIP_WITH_HOLDING_OPTION";
+            bool txk7Enabled = GetBool(ful, "txk7DakitBridgeEnabled", true);
             result["tx03Tx77Architecture"] = new Dictionary<string, object>
             {
                 { "virtualWarehousesAllowed", false },
+                { "governanceNotice", "NO DIRECTED ACTION on Virtual Kitting (KBD Gate ~Dec 15; Segment 3 Pivot -> TXK7/DA KIT)" },
                 { "snowflakeRole", "analytical-export-only" },
                 { "sapApiTimePhasedActive", true },
-                { "dijkstraBestPath", RunWeightedDijkstra(GetStr(result, "localDc", "NC34"), kittingDc, GetNum(result, "parentKitQty", 10), hc) },
+                { "dijkstraBestPath", dijkstraBest },
+                { "txk7DakitRouting", new Dictionary<string, object> {
+                    { "enabled", txk7Enabled },
+                    { "triggerRule", "Delivering Plant = TX77 AND Kit Flag = Yes (BR-01..BR-06)" },
+                    { "primaryShippingPoint", "TX3K" },
+                    { "auxShippingPoint", "TXK7" },
+                    { "route", "DA KIT" },
+                    { "kitLeadDays", 4 },
+                    { "splitDeliveriesMax", 2 },
+                    { "driverManifestRequired", true },
+                    { "northStarReservationCategory", "TAKTC" },
+                    { "milkRunCutCst", "14:30 CST" },
+                    { "unloadWindowCst", "05:00-06:00 CST" },
+                    { "reverseLogistics", false }
+                }},
+                { "dcPickPriorityRule", new Dictionary<string, object> {
+                    { "rule", "DC_A_FIRST_PICK" },
+                    { "tx03NumericBins", "0-9 (100-499, 520-799)" },
+                    { "tx77AlphaBins", "A-Z (F00/F01, R00-R91, S00-S61, 510-515)" },
+                    { "excludedInterimStorageTypes", new[] { "851", "916", "920", "923", "999", "500", "501", "502" } }
+                }},
+                { "tx77VerifiedScorecard", new Dictionary<string, object> {
+                    { "binAccuracyPct", 99.84 },
+                    { "inStockPct", 94.8 },
+                    { "lphPct", 96.05 },
+                    { "safetyTrc", 0.0 },
+                    { "npsResponsePct", 83.0 },
+                    { "otifLight", "OFF" }
+                }},
+                { "snowflakeReservationImpact", new Dictionary<string, object> {
+                    { "kitEligibleAbSkus", 1841 },
+                    { "mroSharePct", 98.11 },
+                    { "mroToKitRatio", "52:1" },
+                    { "orderCascadeUsd", 3613017 },
+                    { "ordersExposedPct", 95.6 },
+                    { "paired317OtifDropPts", -17.84 },
+                    { "paired317InFullDropPts", -3.67 },
+                    { "ztnfPeelOffPct", 84.65 },
+                    { "criticalHighSkus", 880 }
+                }},
                 { "consolidationDifferential", new Dictionary<string, object> {
                     { "totalConsolidationCostUsd", Math.Round(totalConsCost, 2) },
                     { "totalDirectDropshipCostUsd", Math.Round(totalDropCost, 2) },
                     { "netDifferentialUsd", Math.Round(totalConsCost - totalDropCost, 2) },
-                    { "recommendedStrategy", (totalConsCost - totalDropCost) <= 15.0 ? "CONSOLIDATED_TRANSFER" : "SPLIT_DROPSHIP_WITH_HOLDING_OPTION" }
+                    { "recommendedStrategy", recStrategy }
                 }},
                 { "stockoutGuardrails", new Dictionary<string, object> {
                     { "alerts10dCount", alerts10d }, { "csr5dNoticeCount", csr5dCount },
@@ -1484,6 +1627,36 @@ namespace HolonHubLive
                 { "modularBomGroups", modularGroups },
                 { "activeRfidShipmentsCount", rfidList.Count }
             };
+            string pathwayTier = (alerts10d > 0 && maxSigma2 >= 15.0) ? "M365ImmediateCard" : "ShiftDigest";
+            deepMapEvents.Add(new Dictionary<string, object>
+            {
+                { "eventType", "PathwayClassification" },
+                { "targetQueue", pathwayTier },
+                { "sku", GetStr(result, "parentKitSku", "KIT-RENO-1BR") },
+                { "detail", "alerts10d=" + alerts10d + ", maxSigma2=" + maxSigma2 + "%, strategy=" + recStrategy }
+            });
+            var qList = EnsureList(_relational, "receivingQuarantine");
+            int activeQ = 0;
+            string qSku = GetStr(result, "parentKitSku", "KIT-RENO-1BR");
+            foreach (object qObj in qList)
+            {
+                var qDict = qObj as Dictionary<string, object>;
+                if (qDict != null && !string.Equals(GetStr(qDict, "status"), "CLEARED", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (activeQ == 0 && !string.IsNullOrEmpty(GetStr(qDict, "sku"))) qSku = GetStr(qDict, "sku");
+                    activeQ++;
+                }
+            }
+            if (activeQ > 0)
+            {
+                deepMapEvents.Add(new Dictionary<string, object>
+                {
+                    { "eventType", "ReturnQuarantineCase" },
+                    { "targetQueue", "return-quarantine-governance" },
+                    { "sku", qSku },
+                    { "detail", "activeQuarantines=" + activeQ + ", chain=Return" }
+                });
+            }
         }
 
         private Dictionary<string, object> GetTimePhasedInventory(string dcFilter, string skuFilter)
@@ -1539,11 +1712,17 @@ namespace HolonHubLive
 
         private Dictionary<string, object> GetUnifiedMarketplaceInventory(string targetDc, string skuFilter, int reqQty, bool includeVirtual, out int httpStatus)
         {
+            return GetUnifiedMarketplaceInventory(targetDc, skuFilter, reqQty, includeVirtual, "", out httpStatus);
+        }
+
+        private Dictionary<string, object> GetUnifiedMarketplaceInventory(string targetDc, string skuFilter, int reqQty, bool includeVirtual, string virtualFlowMode, out int httpStatus)
+        {
             httpStatus = 200;
-            if (includeVirtual)
+            bool ringFenceMode = string.Equals(virtualFlowMode, "ringfenced", StringComparison.OrdinalIgnoreCase);
+            if (includeVirtual && !ringFenceMode)
             {
                 httpStatus = 400;
-                return ErrorObj("VIRTUAL_WAREHOUSE_PROHIBITED: Virtual storage bins (TX03-in-TX77 / NJ22-in-PA50) cause MRO backorder hijacking and fake AP/on-hand distortion. Use Unified Physical Inventory Marketplace + Weighted Greedy Dijkstra.");
+                return ErrorObj("VIRTUAL_WAREHOUSE_PROHIBITED: Virtual storage bins (TX03-in-TX77 / NJ22-in-PA50) cause MRO backorder hijacking and fake AP/on-hand distortion. Pass virtualFlowMode=ringfenced for zero-mandate virtual ring-fence compensation.");
             }
             lock (_stateLock)
             {
@@ -1579,9 +1758,13 @@ namespace HolonHubLive
                         });
                     }
                 }
+                int virtDeduction = ringFenceMode ? 18 : 0;
                 return new Dictionary<string, object>
                 {
-                    { "ok", true }, { "virtualWarehousesAllowed", false }, { "snowflakeRole", "analytical-export-only" },
+                    { "ok", true }, { "virtualWarehousesAllowed", false }, { "virtualRingFenceApplied", ringFenceMode },
+                    { "virtualRingFenceQtyDeducted", virtDeduction }, { "mandatesRequired", 0 },
+                    { "flowMode", ringFenceMode ? "VIRTUAL_RINGFENCED_POOL" : "PHYSICAL_ONLY" },
+                    { "snowflakeRole", "analytical-export-only" },
                     { "routingAlgorithm", "WEIGHTED_GREEDY_DIJKSTRA" }, { "targetDc", tgt }, { "requestedQty", qNeed },
                     { "physicalOptionsCount", options.Count }, { "options", options }
                 };
@@ -1621,11 +1804,28 @@ namespace HolonHubLive
                     if (GetStr(rf, "shipmentType") == "IS") ((ArrayList)kanbanLanes["IN_TRANSIT_IS"]).Add(rf);
                     else ((ArrayList)kanbanLanes["CUSTOMER_STAGED_CS"]).Add(rf);
                 }
+                var openDirs = new ArrayList();
+                foreach (object dObj in EnsureList(_relational, "bodyDirectives"))
+                {
+                    var dd = dObj as Dictionary<string, object>;
+                    if (dd == null) continue;
+                    string dst = GetStr(dd, "status");
+                    if (dst == "open" || dst == "ack" || dst == "in_progress") openDirs.Add(dd);
+                }
                 foreach (object qObj in EnsureList(_relational, "quotes"))
                 {
                     var qd = qObj as Dictionary<string, object>;
                     if (qd == null) continue;
-                    ((ArrayList)kanbanLanes["TO_PICK"]).Add(new Dictionary<string, object> { { "quoteId", GetStr(qd, "id") }, { "customer", GetStr(qd, "customer") }, { "localDc", GetStr(qd, "localDc", "NC34") } });
+                    var linkedToPick = new ArrayList();
+                    foreach (object dObj in openDirs)
+                    {
+                        var dd = dObj as Dictionary<string, object>;
+                        if (dd != null && GetStr(dd, "kanbanLane") == "TO_PICK") linkedToPick.Add(GetStr(dd, "directiveId"));
+                    }
+                    ((ArrayList)kanbanLanes["TO_PICK"]).Add(new Dictionary<string, object> {
+                        { "quoteId", GetStr(qd, "id") }, { "customer", GetStr(qd, "customer") }, { "localDc", GetStr(qd, "localDc", "NC34") },
+                        { "linkedDirectives", linkedToPick }
+                    });
                 }
                 return new Dictionary<string, object>
                 {
@@ -1633,7 +1833,427 @@ namespace HolonHubLive
                     { "nodes", g["nodes"] }, { "edges", g["edges"] }, { "shipments", rfids },
                     { "rfidEdgeWeights", EnsureDict(_relational, "rfidEdgeWeights") },
                     { "kanbanLanes", kanbanLanes }, { "quipuNotes", EnsureList(_relational, "quipuNoteClassifications") },
-                    { "stockopolyBins", EnsureList(_relational, "stockopolyBinMappings") }, { "sapSignals", EnsureList(_relational, "sapSignals") }
+                    { "stockopolyBins", EnsureList(_relational, "stockopolyBinMappings") }, { "sapSignals", EnsureList(_relational, "sapSignals") },
+                    { "bodyDirectives", openDirs },
+                    { "pathwaySummary", EnsureDict(EnsureDict(_relational, "pathwaySummary"), "counts") }
+                };
+            }
+        }
+
+        private static string SeverityFromPriority(double p)
+        {
+            if (p >= 0.85) return "critical";
+            if (p >= 0.65) return "act";
+            if (p >= 0.40) return "watch";
+            return "info";
+        }
+
+        private static string M365ModeFromPriority(double p)
+        {
+            if (p >= 0.85) return "IMMEDIATE_CARD";
+            if (p >= 0.65) return "SHIFT_DIGEST";
+            return "LOG_ONLY";
+        }
+
+        private static Dictionary<string, object> MakeSystemicRule(string ruleId)
+        {
+            if (ruleId == "R7") return new Dictionary<string, object> { { "ruleId", "R7" }, { "name", "Populate ABC Inventory Catalog" }, { "sapSignalType", "PR_ADJUST" }, { "owner", "IT Governance + Planner" }, { "sequence", 1 }, { "blockedRawInventoryAdjust", true } };
+            if (ruleId == "R3") return new Dictionary<string, object> { { "ruleId", "R3" }, { "name", "Switch Safety Stock Planning Method" }, { "sapSignalType", "PO_ADJUST" }, { "owner", "Planner + Buyer" }, { "sequence", 2 }, { "blockedRawInventoryAdjust", true } };
+            if (ruleId == "R5") return new Dictionary<string, object> { { "ruleId", "R5" }, { "name", "Transaction Reason Code enforcement" }, { "sapSignalType", "PR_ADJUST" }, { "owner", "IT Governance + Quality" }, { "sequence", 3 }, { "blockedRawInventoryAdjust", true } };
+            if (ruleId == "R2") return new Dictionary<string, object> { { "ruleId", "R2" }, { "name", "Allocation reconciliation batch job" }, { "sapSignalType", "PO_ADJUST" }, { "owner", "IT Governance + Planner" }, { "sequence", 4 }, { "blockedRawInventoryAdjust", true } };
+            if (ruleId == "R10") return new Dictionary<string, object> { { "ruleId", "R10" }, { "name", "Assign Buyer / Planner codes" }, { "sapSignalType", "RDD_CREDIT_SHIFT" }, { "owner", "IT Governance + Procurement" }, { "sequence", 5 }, { "blockedRawInventoryAdjust", true } };
+            return new Dictionary<string, object> { { "ruleId", "R4" }, { "name", "Item Cycle Count Enabled audit" }, { "sapSignalType", "PR_ADJUST" }, { "owner", "Site Lead + IT Governance" }, { "sequence", 6 }, { "blockedRawInventoryAdjust", true } };
+        }
+
+        private static Dictionary<string, object> BuildDirectiveObj(string signalKind, double priority, string ownerRole, string targetEntity, string title, string doThis, string whyMatters, string kanbanLane, string chain, ArrayList relatedRefs, string now)
+        {
+            string source = "holonhub-live";
+            string fp = Sha1Hex(source + "|" + signalKind + "|" + targetEntity + "|" + title);
+            string sev = SeverityFromPriority(priority);
+            string mode = M365ModeFromPriority(priority);
+            double pr = Math.Round(priority, 4);
+            var env = (mode != "LOG_ONLY")
+                ? new Dictionary<string, object> {
+                    { "dispatchMode", mode },
+                    { "toolTarget", mode == "IMMEDIATE_CARD" ? "teams_post_handoff_card" : "sp_write_artifact" },
+                    { "governor", "verifier-governor" },
+                    { "credentialPolicy", "ENV/VAULT/SECRETREF-ONLY" },
+                    { "title", title }, { "ownerRole", ownerRole }, { "severity", sev }, { "priority", pr }
+                }
+                : null;
+            return new Dictionary<string, object> {
+                { "directiveId", "DIR-" + fp.Substring(0, 10).ToUpperInvariant() },
+                { "fingerprint", fp },
+                { "source", source },
+                { "signalKind", signalKind },
+                { "priority", pr },
+                { "severity", sev },
+                { "chain", chain },
+                { "ownerRole", ownerRole },
+                { "targetEntity", targetEntity },
+                { "relatedRefs", relatedRefs },
+                { "kanbanLane", kanbanLane },
+                { "m365DispatchMode", mode },
+                { "title", title },
+                { "doThis", doThis },
+                { "whyItMatters", whyMatters },
+                { "status", "open" },
+                { "createdAt", now },
+                { "lastStatusAt", now },
+                { "m365CardEnvelope", env }
+            };
+        }
+
+        private Dictionary<string, object> RefreshPathwaysAndDirectives(string triggerAction)
+        {
+            string now = UtcNowIso();
+            var firedSys = new Dictionary<string, Dictionary<string, object>>();
+            var freshOps = new List<Dictionary<string, object>>();
+
+            Action<string, string> addSys = (ruleId, evidenceRef) => {
+                Dictionary<string, object> entry;
+                if (!firedSys.TryGetValue(ruleId, out entry))
+                {
+                    entry = MakeSystemicRule(ruleId);
+                    entry["evidenceRefs"] = new ArrayList();
+                    firedSys[ruleId] = entry;
+                }
+                if (!string.IsNullOrEmpty(evidenceRef))
+                {
+                    var refs = (ArrayList)entry["evidenceRefs"];
+                    if (!refs.Contains(evidenceRef)) refs.Add(evidenceRef);
+                }
+            };
+
+            var ev = EnsureDict(_relational, "lastHeuristicsEvaluation");
+            string qid = GetStr(ev, "quoteId", GetStr(_relational, "selectedQuoteId", "ROF-DEMO-001"));
+            string localDc = GetStr(ev, "localDc", "NC34");
+            string kittingDc = GetStr(ev, "kittingDc", "GA02");
+
+            foreach (object lObj in EnsureList(ev, "lineDecisions"))
+            {
+                var ld = lObj as Dictionary<string, object>;
+                if (ld == null) continue;
+                string sku = GetStr(ld, "sku").ToUpperInvariant();
+                string spoke = GetStr(ld, "spokeDc", localDc).ToUpperInvariant();
+                string dcode = GetStr(ld, "decisionCode");
+                double s3 = GetNum(ld, "sigma3At6dPct", 0.0);
+                double s2 = GetNum(ld, "sigma2At10dPct", 0.0);
+                bool tenDay = GetBool(ld, "tenDayAlertTriggered", false);
+                var refs = new ArrayList(new[] { qid, sku, spoke, kittingDc });
+
+                if (s3 >= 0.27 || dcode == "PEEL_BACKORDER")
+                {
+                    addSys("R3", qid + ":" + sku);
+                    addSys("R10", sku);
+                    freshOps.Add(BuildDirectiveObj(
+                        "stockout_3sigma_6d", 0.95, "Buyer / CSR", "SKU::" + sku + "::" + qid,
+                        "Critical 3-sigma@6d stockout risk on " + sku + " (" + s3 + "%) for " + qid,
+                        "Trigger expedite PO / spoke transfer (" + spoke + "->" + kittingDc + ") and send 5d CSR warning.",
+                        "Exceeds 0.27% 3-sigma@6d stockout guardrail on active kitting wave.",
+                        "TO_PICK", "Order", refs, now));
+                }
+                else if (tenDay)
+                {
+                    addSys("R7", qid + ":" + sku);
+                    freshOps.Add(BuildDirectiveObj(
+                        "stockout_2sigma_10d", 0.80, "Buyer / Planner", "SKU::" + sku + "::" + qid,
+                        "10-day 2-sigma watch on " + sku + " (" + s2 + "%) at " + kittingDc,
+                        "Review IFR replenishment & 5-day CSR window before VL01N wave drop on " + qid + ".",
+                        "Early Day-10 probability buffer alert allows planned procurement before expedite.",
+                        "TO_PICK", "Plan", refs, now));
+                }
+                else if (dcode == "WAIT_FOR_SUPPLY_PRESERVE_KIT")
+                {
+                    freshOps.Add(BuildDirectiveObj(
+                        "preserve_future_kit", 0.55, "Ops / Planner", "KIT::" + qid + "::" + sku,
+                        "Preserve future kit " + qid + ": hold " + sku + " for scheduled inbound",
+                        "Do not strip future kit; recheck automatically at Var2 (RDD-6d).",
+                        "Slide Step 8 Golden Rule prevents premature manual kit splitting.",
+                        "TO_PICK", "Order", refs, now));
+                }
+            }
+
+            foreach (object qObj in EnsureList(_relational, "receivingQuarantines"))
+            {
+                var qr = qObj as Dictionary<string, object>;
+                if (qr == null || GetStr(qr, "status").ToUpperInvariant() != "RECEIVING_QUARANTINE_RETURN") continue;
+                string qrnId = GetStr(qr, "quarantineId", "QRN-1");
+                string ordId = GetStr(qr, "orderId", qid);
+                string sku = GetStr(qr, "sku").ToUpperInvariant();
+                addSys("R2", qrnId);
+                freshOps.Add(BuildDirectiveObj(
+                    "receiving_quarantine_return", 0.88, "Receiving / Return Lead", "QRN::" + qrnId,
+                    "Hold " + qrnId + " (" + sku + ") on dock for Vendor Return (" + ordId + ")",
+                    "Segregate in Receiving Quarantine Gate, draft vendor RMA, and verify PO reduction.",
+                    "Inbound stock arrived without upstream PO cancellation reduction.",
+                    "QUARANTINE_RETURN", "Return", new ArrayList(new[] { qrnId, ordId, sku }), now));
+            }
+
+            foreach (object pObj in EnsureList(_relational, "autoReplenishmentPos"))
+            {
+                var po = pObj as Dictionary<string, object>;
+                if (po == null || GetStr(po, "status").ToUpperInvariant() != "PO_REDUCTION_REQUIRED") continue;
+                string poId = GetStr(po, "poId", "PO-RED");
+                string sku = GetStr(po, "sku").ToUpperInvariant();
+                string dc = GetStr(po, "dc", "TX03").ToUpperInvariant();
+                string ordId = GetStr(po, "orderId", qid);
+                addSys("R2", poId);
+                freshOps.Add(BuildDirectiveObj(
+                    "po_reduction_required", 0.70, "Buyer", "PO::" + poId,
+                    "PO Reduction Required on " + poId + " (" + sku + " @ " + dc + ")",
+                    "Send bounded PO_ADJUST signal to SAP before inbound dock receipt.",
+                    "Prevents stranded overstock when linked customer quote/order cancels.",
+                    "AUTO_REPLEN_PO", "Order", new ArrayList(new[] { poId, ordId, sku, dc }), now));
+            }
+
+            foreach (object bObj in EnsureList(_relational, "stockopolyBinMappings"))
+            {
+                var bm = bObj as Dictionary<string, object>;
+                if (bm == null || GetStr(bm, "matchStatus").ToUpperInvariant() != "RECONCILE_BIN_DRIFT") continue;
+                string sku = GetStr(bm, "sku").ToUpperInvariant();
+                string dc = GetStr(bm, "dc", "TX03").ToUpperInvariant();
+                string sloc = GetStr(bm, "sapStorageLocation", dc + "-BIN");
+                addSys("R4", dc + ":" + sku);
+                freshOps.Add(BuildDirectiveObj(
+                    "bin_drift_reconcile", 0.72, "WMS / Floor Lead", "BIN::" + dc + "::" + sku,
+                    "Reconcile Stockopoly bin drift on " + sku + " @ " + dc + " (" + sloc + ")",
+                    "Verify physical bay coordinates in " + dc + " and scan bin / PICK_COMPLETE_KNOCKOFF.",
+                    "3D slotting geometry disagrees with SAP Storage Location metadata.",
+                    "TO_PICK", "Transform", new ArrayList(new[] { dc, sku, sloc }), now));
+            }
+
+            foreach (object nObj in EnsureList(_relational, "quipuNoteClassifications"))
+            {
+                var note = nObj as Dictionary<string, object>;
+                if (note == null || !GetBool(note, "wipImpactFlag", false)) continue;
+                string nid = GetStr(note, "noteId", "NOTE-1");
+                string cls = GetStr(note, "classification", "WIP_STAGING_PARTIAL");
+                string sku = GetStr(note, "sku").ToUpperInvariant();
+                string dc = GetStr(note, "dc", "TX03").ToUpperInvariant();
+                addSys("R5", nid);
+                freshOps.Add(BuildDirectiveObj(
+                    "quipu_" + cls.ToLowerInvariant(), 0.76, "Quality / Ops", "NOTE::" + nid,
+                    "QUIPU " + cls + " on " + sku + " @ " + dc + " (" + nid + ")",
+                    "Inspect staged pallet/door condition and confirm physical count disposition.",
+                    "Unstructured handwritten floor note indicates WIP aging, damage, or count variance.",
+                    cls == "DAMAGED_DOOR_HOLD" ? "QUARANTINE_RETURN" : "TO_PICK",
+                    cls == "DAMAGED_DOOR_HOLD" ? "Return" : "Source",
+                    new ArrayList(new[] { nid, sku, dc }), now));
+            }
+
+            freshOps.Sort((a, b) => GetNum(b, "priority", 0.0).CompareTo(GetNum(a, "priority", 0.0)));
+            var byFp = new Dictionary<string, Dictionary<string, object>>();
+            foreach (object exObj in EnsureList(_relational, "bodyDirectives"))
+            {
+                var ex = exObj as Dictionary<string, object>;
+                if (ex != null && !string.IsNullOrEmpty(GetStr(ex, "fingerprint")))
+                    byFp[GetStr(ex, "fingerprint")] = ex;
+            }
+            int emitted = 0, deduped = 0;
+            foreach (var d in freshOps)
+            {
+                string fp = GetStr(d, "fingerprint");
+                Dictionary<string, object> prev;
+                if (byFp.TryGetValue(fp, out prev))
+                {
+                    if (GetStr(prev, "status") == "expired")
+                    {
+                        prev["status"] = "open";
+                        prev["lastStatusAt"] = now;
+                    }
+                    deduped++;
+                }
+                else
+                {
+                    byFp[fp] = d;
+                    emitted++;
+                }
+            }
+
+            var mergedList = new List<Dictionary<string, object>>(byFp.Values);
+            mergedList.Sort((a, b) => {
+                string sa = GetStr(a, "status"), sb = GetStr(b, "status");
+                int oa = (sa == "open" || sa == "ack" || sa == "in_progress") ? 0 : 1;
+                int ob = (sb == "open" || sb == "ack" || sb == "in_progress") ? 0 : 1;
+                if (oa != ob) return oa.CompareTo(ob);
+                return GetNum(b, "priority", 0.0).CompareTo(GetNum(a, "priority", 0.0));
+            });
+            if (mergedList.Count > 200) mergedList.RemoveRange(200, mergedList.Count - 200);
+
+            var opArr = new ArrayList();
+            var m365Arr = new ArrayList();
+            int openCnt = 0, closedCnt = 0, immCnt = 0, digCnt = 0;
+            foreach (var d in mergedList)
+            {
+                opArr.Add(d);
+                string dst = GetStr(d, "status");
+                if (dst == "open" || dst == "ack" || dst == "in_progress")
+                {
+                    openCnt++;
+                    object envObj;
+                    if (d.TryGetValue("m365CardEnvelope", out envObj) && envObj != null)
+                    {
+                        var env = envObj as Dictionary<string, object>;
+                        if (env != null)
+                        {
+                            m365Arr.Add(env);
+                            if (GetStr(env, "dispatchMode") == "IMMEDIATE_CARD") immCnt++;
+                            else if (GetStr(env, "dispatchMode") == "SHIFT_DIGEST") digCnt++;
+                        }
+                    }
+                }
+                else if (dst == "done") closedCnt++;
+            }
+
+            var sysList = new List<Dictionary<string, object>>(firedSys.Values);
+            sysList.Sort((a, b) => ((int)GetNum(a, "sequence", 99)).CompareTo((int)GetNum(b, "sequence", 99)));
+            var sysArr = new ArrayList();
+            foreach (var s in sysList) sysArr.Add(s);
+
+            _relational["bodyDirectives"] = opArr;
+            _relational["m365HandoffQueue"] = m365Arr;
+            var summary = new Dictionary<string, object> {
+                { "evaluatedAt", now },
+                { "triggerAction", triggerAction },
+                { "returnChainOwner", "return-quarantine-governance" },
+                { "systemic", sysArr },
+                { "counts", new Dictionary<string, object> {
+                    { "systemic", sysArr.Count },
+                    { "openOperational", openCnt },
+                    { "closedOperational", closedCnt },
+                    { "immediateM365Cards", immCnt },
+                    { "shiftDigestItems", digCnt },
+                    { "newlyEmitted", emitted },
+                    { "deduped", deduped }
+                }}
+            };
+            _relational["pathwaySummary"] = summary;
+            return summary;
+        }
+
+        private void AutoCloseDirectivesFromPhysicalEvent(string eventKind, string[] tokens, string actor, string outcome)
+        {
+            var upperTokens = new List<string>();
+            if (tokens != null)
+            {
+                foreach (string t in tokens)
+                {
+                    if (!string.IsNullOrEmpty(t) && !string.IsNullOrEmpty(t.Trim()))
+                        upperTokens.Add(t.Trim().ToUpperInvariant());
+                }
+            }
+            if (upperTokens.Count == 0) return;
+
+            string now = UtcNowIso();
+            var dirs = EnsureList(_relational, "bodyDirectives");
+            var fbList = EnsureList(_relational, "bodyFeedback");
+            int closedCount = 0;
+
+            foreach (object dObj in dirs)
+            {
+                var d = dObj as Dictionary<string, object>;
+                if (d == null) continue;
+                string st = GetStr(d, "status");
+                if (st != "open" && st != "ack" && st != "in_progress") continue;
+
+                var sb = new StringBuilder(GetStr(d, "targetEntity") + " " + GetStr(d, "title"));
+                foreach (object rObj in EnsureList(d, "relatedRefs")) sb.Append(" ").Append(Convert.ToString(rObj));
+                string blob = sb.ToString().ToUpperInvariant();
+
+                bool matched = false;
+                foreach (string tok in upperTokens)
+                {
+                    if (blob.Contains(tok)) { matched = true; break; }
+                }
+                if (matched)
+                {
+                    d["status"] = "done";
+                    d["lastStatusAt"] = now;
+                    d["closedByPhysicalEvent"] = eventKind;
+                    fbList.Add(new Dictionary<string, object> {
+                        { "feedbackId", "FB-" + (fbList.Count + 1) },
+                        { "directiveId", GetStr(d, "directiveId") },
+                        { "fingerprint", GetStr(d, "fingerprint") },
+                        { "status", "done" },
+                        { "triggerEvent", eventKind },
+                        { "outcome", outcome },
+                        { "executedBy", actor },
+                        { "loggedAt", now }
+                    });
+                    closedCount++;
+                }
+            }
+            while (fbList.Count > 400) fbList.RemoveAt(0);
+            if (closedCount > 0) RefreshPathwaysAndDirectives(eventKind);
+        }
+
+        private Dictionary<string, object> GetOutbox(int sinceCursor, int limit)
+        {
+            lock (_stateLock)
+            {
+                int sc = Math.Max(0, sinceCursor);
+                int lim = Math.Max(1, Math.Min(1000, limit));
+                var evs = new ArrayList();
+                foreach (var ob in _outbox)
+                {
+                    if ((int)GetNum(ob, "seq", 0) > sc)
+                    {
+                        evs.Add(ob);
+                        if (evs.Count >= lim) break;
+                    }
+                }
+                return new Dictionary<string, object> {
+                    { "ok", true }, { "homeNodeId", HomeNodeId },
+                    { "cursor", _outbox.Count }, { "sinceCursor", sc },
+                    { "count", evs.Count }, { "events", evs }
+                };
+            }
+        }
+
+        private Dictionary<string, object> GetPathways()
+        {
+            lock (_stateLock)
+            {
+                if (!_relational.ContainsKey("pathwaySummary") || _relational["pathwaySummary"] == null)
+                    RefreshPathwaysAndDirectives("read");
+                var summary = EnsureDict(_relational, "pathwaySummary");
+                return new Dictionary<string, object> {
+                    { "ok", true },
+                    { "architecture", "dual-speed-cyberphysical-io/v2.5" },
+                    { "returnChainOwner", GetStr(summary, "returnChainOwner", "return-quarantine-governance") },
+                    { "evaluatedAt", GetStr(summary, "evaluatedAt") },
+                    { "systemic", EnsureList(summary, "systemic") },
+                    { "operational", EnsureList(_relational, "bodyDirectives") },
+                    { "m365DispatchQueue", EnsureList(_relational, "m365HandoffQueue") },
+                    { "counts", EnsureDict(summary, "counts") }
+                };
+            }
+        }
+
+        private Dictionary<string, object> GetDirectives(string statusFilter, string ownerRoleFilter)
+        {
+            lock (_stateLock)
+            {
+                if (!_relational.ContainsKey("pathwaySummary") || _relational["pathwaySummary"] == null)
+                    RefreshPathwaysAndDirectives("read");
+                string sf = (statusFilter ?? "").Trim().ToLowerInvariant();
+                string of = (ownerRoleFilter ?? "").Trim().ToLowerInvariant();
+                var outDirs = new ArrayList();
+                foreach (object dObj in EnsureList(_relational, "bodyDirectives"))
+                {
+                    var d = dObj as Dictionary<string, object>;
+                    if (d == null) continue;
+                    if (!string.IsNullOrEmpty(sf) && GetStr(d, "status").ToLowerInvariant() != sf) continue;
+                    if (!string.IsNullOrEmpty(of) && !GetStr(d, "ownerRole").ToLowerInvariant().Contains(of)) continue;
+                    outDirs.Add(d);
+                }
+                return new Dictionary<string, object> {
+                    { "ok", true },
+                    { "count", outDirs.Count },
+                    { "directives", outDirs },
+                    { "bodyFeedback", EnsureList(_relational, "bodyFeedback") },
+                    { "counts", EnsureDict(EnsureDict(_relational, "pathwaySummary"), "counts") }
                 };
             }
         }
@@ -2307,7 +2927,7 @@ namespace HolonHubLive
 
                 if (action == "sync.full")
                 {
-                    string[] syncKeys = { "accounts", "opportunities", "budgets", "items", "quotes", "floorplans", "forecastBatch", "marketplaceShards", "connectors", "changes", "snapshots", "heuristicsConfig", "lastHeuristicsEvaluation", "deepMapFlexLogicDomain" };
+                    string[] syncKeys = { "accounts", "opportunities", "budgets", "items", "quotes", "floorplans", "forecastBatch", "marketplaceShards", "connectors", "changes", "snapshots", "heuristicsConfig", "lastHeuristicsEvaluation", "deepMapFlexLogicDomain", "campusShadowLedger", "lastCampusPickPriority", "spectrumConfig", "remnantBufferLedger", "lastSpectrumResolution", "pcatVelocityIntelligence", "lastPcatEvaluation", "sveedlyGisNetwork", "lastSveedlyRoute", "scPortfolioHub", "lastHubOptimization", "lastPlantCutoverEval", "lastExecutionGuard" };
                     foreach (string k in syncKeys)
                     {
                         if (payload.ContainsKey(k) && payload[k] != null) _relational[k] = payload[k];
@@ -3338,6 +3958,7 @@ namespace HolonHubLive
                         });
                     }
                     AppendAudit(actor, persona, "ifr.auto_po.generated", "IFR", "Count=" + pos.Count + ", TargetIFR=" + tgtIfr);
+                    RefreshPathwaysAndDirectives(action);
                 }
                 else if (action == "order.cancel_reconcile")
                 {
@@ -3367,6 +3988,7 @@ namespace HolonHubLive
                             { "orderQty", redQty }, { "status", "PO_REDUCTION_REQUIRED" }, { "orderId", ordId }, { "createdAt", UtcNowIso() }
                         });
                     }
+                    RefreshPathwaysAndDirectives(action);
                     AppendAudit(actor, persona, "order.cancel_reconciled", ordId, "SKU=" + cSku + ", Quarantine=" + arrived);
                 }
                 else if (action == "rfid.event")
@@ -3398,6 +4020,11 @@ namespace HolonHubLive
                         double prevEma = GetNum(emaMap, eKey, 1.0);
                         double ratio = Math.Max(0.4, Math.Min(3.0, obsHrs / Math.Max(0.5, baseHrs)));
                         emaMap[eKey] = Math.Round(0.75 * prevEma + 0.25 * ratio, 4);
+                        AutoCloseDirectivesFromPhysicalEvent(
+                            "RFID_RECEIPT_SCAN",
+                            new[] { shipId, fromDc, toDc, GetStr(payload, "sku"), GetStr(payload, "orderId"), GetStr(payload, "quoteId") },
+                            actor,
+                            "RFID RECEIPT_SCAN on " + shipId + " (" + fromDc + "->" + toDc + ") elapsed=" + obsHrs + "h");
                     }
                     else { rec["status"] = evType; rec["checkpointAtUtc"] = UtcNowIso(); }
                     AppendAudit(actor, persona, "rfid.event", shipId, evType + " (" + fromDc + "->" + toDc + ")");
@@ -3416,6 +4043,7 @@ namespace HolonHubLive
                         { "dc", GetStr(payload, "dc", "TX03") }, { "noteText", text }, { "classification", cls },
                         { "wipImpactFlag", cls != "STANDARD_PUTAWAY" }, { "cycleCountRiskScore", risk }, { "classifiedAt", UtcNowIso() }
                     });
+                    RefreshPathwaysAndDirectives(action);
                     AppendAudit(actor, persona, "quipu.note.classified", cls, text);
                 }
                 else if (action == "stockopoly.slot_lookup")
@@ -3429,6 +4057,7 @@ namespace HolonHubLive
                         { "stockopolyCoords", new Dictionary<string, object> { { "x", 12.4 }, { "y", 4.8 }, { "z", 2.1 }, { "aisle", "A12" }, { "bay", "L3" }, { "corners", 4 } } },
                         { "matchStatus", drift ? "RECONCILE_BIN_DRIFT" : "VERIFIED_BIN_MATCH" }, { "checkedAt", UtcNowIso() }
                     });
+                    RefreshPathwaysAndDirectives(action);
                     AppendAudit(actor, persona, "stockopoly.slot_lookup", sSku, sDc + " @ " + sapBin);
                 }
                 else if (action == "sap.signal")
@@ -3446,7 +4075,455 @@ namespace HolonHubLive
                         { "targetId", GetStr(payload, "targetId", "ROF-DEMO-001") }, { "dc", GetStr(payload, "dc", "TX03") },
                         { "sku", GetStr(payload, "sku") }, { "status", "DISPATCHED_TO_SAP_BRIDGE" }, { "dispatchedAt", UtcNowIso() }
                     });
+                    if (sigType == "PICK_COMPLETE_KNOCKOFF")
+                    {
+                        AutoCloseDirectivesFromPhysicalEvent(
+                            "SAP_PICK_COMPLETE_KNOCKOFF",
+                            new[] { GetStr(payload, "targetId"), GetStr(payload, "sku"), GetStr(payload, "dc") },
+                            actor,
+                            "SAP PICK_COMPLETE_KNOCKOFF on " + GetStr(payload, "targetId") + " (" + GetStr(payload, "sku") + ")");
+                    }
                     AppendAudit(actor, persona, "sap.signal.dispatched", sigType, GetStr(payload, "targetId", "ROF-DEMO-001"));
+                }
+                else if (action == "directive.feedback")
+                {
+                    string dirId = GetStr(payload, "directiveId", GetStr(payload, "fingerprint")).Trim();
+                    string fbSt = GetStr(payload, "status", "done").Trim().ToLowerInvariant();
+                    if (fbSt != "ack" && fbSt != "in_progress" && fbSt != "done" && fbSt != "rejected")
+                    {
+                        httpStatus = 400; return ErrorObj("Unsupported directive feedback status: " + fbSt);
+                    }
+                    string outcome = GetStr(payload, "outcome").Trim();
+                    var dirs = EnsureList(_relational, "bodyDirectives");
+                    Dictionary<string, object> targetD = null;
+                    foreach (object dObj in dirs)
+                    {
+                        var dd = dObj as Dictionary<string, object>;
+                        if (dd != null && (GetStr(dd, "directiveId") == dirId || GetStr(dd, "fingerprint") == dirId)) { targetD = dd; break; }
+                    }
+                    if (targetD == null) { httpStatus = 404; return ErrorObj("Directive not found: " + dirId); }
+                    targetD["status"] = fbSt;
+                    targetD["lastStatusAt"] = UtcNowIso();
+                    var fbList = EnsureList(_relational, "bodyFeedback");
+                    fbList.Add(new Dictionary<string, object> {
+                        { "feedbackId", "FB-" + (fbList.Count + 1) },
+                        { "directiveId", GetStr(targetD, "directiveId") },
+                        { "fingerprint", GetStr(targetD, "fingerprint") },
+                        { "status", fbSt },
+                        { "triggerEvent", "MANUAL_OPERATOR_FEEDBACK" },
+                        { "outcome", outcome },
+                        { "executedBy", actor },
+                        { "loggedAt", UtcNowIso() }
+                    });
+                    RefreshPathwaysAndDirectives(action);
+                    AppendAudit(actor, persona, "directive.feedback", GetStr(targetD, "directiveId"), fbSt + ": " + outcome);
+                }
+                else if (action == "campus.pick_priority.evaluate")
+                {
+                    var reqRows = EnsureList(payload, "rows");
+                    if (reqRows.Count == 0)
+                    {
+                        reqRows = new ArrayList
+                        {
+                            new Dictionary<string, object> { { "sku", "337687" }, { "bin", "F4-14-A1" }, { "storageType", "F01" }, { "qoh", 25 }, { "primaryDc", "TX77" }, { "requestedQty", 2 }, { "uom", "EA" }, { "description", "Raleigh Brushed Nkl 3 Piece Kit 24\"" } },
+                            new Dictionary<string, object> { { "sku", "337687" }, { "bin", "617-62-D1" }, { "storageType", "600" }, { "qoh", 6 }, { "primaryDc", "TX77" }, { "requestedQty", 2 }, { "uom", "EA" }, { "description", "Raleigh Brushed Nkl 3 Piece Kit 24\"" } },
+                            new Dictionary<string, object> { { "sku", "337693" }, { "bin", "615-31-W2" }, { "storageType", "851" }, { "qoh", 10 }, { "primaryDc", "TX77" }, { "requestedQty", 12 }, { "uom", "EA" }, { "description", "Weswtind Brush Nckl 3 Pc Kit 24\"" } },
+                            new Dictionary<string, object> { { "sku", "337693" }, { "bin", "R12-04-B2" }, { "storageType", "R01" }, { "qoh", 18 }, { "primaryDc", "TX77" }, { "requestedQty", 12 }, { "uom", "EA" }, { "description", "Weswtind Brush Nckl 3 Pc Kit 24\"" } }
+                        };
+                    }
+                    var excludedTypes = new HashSet<string>(new[] { "851", "916", "920", "923", "999", "500", "501", "502" });
+                    var mcNumTypes = new HashSet<string>(new[] { "510", "511", "512", "513", "514", "515" });
+                    var excludedBins = new ArrayList();
+                    var grouped = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+
+                    foreach (object rObj in reqRows)
+                    {
+                        var r = rObj as Dictionary<string, object>;
+                        if (r == null) continue;
+                        string sku = GetStr(r, "sku").Trim().ToUpperInvariant();
+                        if (string.IsNullOrEmpty(sku)) continue;
+                        string bin = GetStr(r, "bin").Trim().ToUpperInvariant();
+                        string stype = GetStr(r, "storageType").Trim().ToUpperInvariant();
+                        double qoh = GetNum(r, "qoh", 0.0);
+                        string prim = GetStr(r, "primaryDc").Trim().ToUpperInvariant();
+
+                        if (!string.IsNullOrEmpty(stype) && excludedTypes.Contains(stype))
+                        {
+                            excludedBins.Add(new Dictionary<string, object> { { "sku", sku }, { "bin", bin }, { "storageType", stype }, { "qoh", qoh }, { "reason", "EXCLUDED_INTERIM_AREA_" + stype } });
+                            continue;
+                        }
+                        string owner = "UNMAPPED";
+                        if (!string.IsNullOrEmpty(stype))
+                        {
+                            if (char.IsLetter(stype[0]) || mcNumTypes.Contains(stype)) owner = "TX77";
+                            else if (char.IsDigit(stype[0]))
+                            {
+                                int sNum = 0;
+                                if (int.TryParse(stype, out sNum) && sNum < 850) owner = "TX03";
+                            }
+                        }
+                        else if (!string.IsNullOrEmpty(bin))
+                        {
+                            if (char.IsLetter(bin[0])) owner = "TX77";
+                            else if (char.IsDigit(bin[0])) owner = "TX03";
+                        }
+                        if (owner == "UNMAPPED")
+                        {
+                            excludedBins.Add(new Dictionary<string, object> { { "sku", sku }, { "bin", bin }, { "storageType", stype }, { "qoh", qoh }, { "reason", "UNMAPPED_BIN_PREFIX" } });
+                            continue;
+                        }
+                        if (!grouped.ContainsKey(sku))
+                        {
+                            grouped[sku] = new Dictionary<string, object>
+                            {
+                                { "sku", sku }, { "primaryDc", prim }, { "description", GetStr(r, "description", sku) },
+                                { "uom", GetStr(r, "uom", "EA") }, { "requestedQty", GetNum(r, "requestedQty", 1) },
+                                { "tx03Qoh", 0.0 }, { "tx77Qoh", 0.0 },
+                                { "tx03Bins", new ArrayList() }, { "tx77Bins", new ArrayList() }
+                            };
+                        }
+                        var g = grouped[sku];
+                        if (!string.IsNullOrEmpty(prim)) g["primaryDc"] = prim;
+                        if (qoh > 0)
+                        {
+                            if (owner == "TX03") { g["tx03Qoh"] = GetNum(g, "tx03Qoh", 0.0) + qoh; ((ArrayList)g["tx03Bins"]).Add(bin); }
+                            else { g["tx77Qoh"] = GetNum(g, "tx77Qoh", 0.0) + qoh; ((ArrayList)g["tx77Bins"]).Add(bin); }
+                        }
+                    }
+
+                    var decisions = new ArrayList();
+                    int overrideCount = 0, tx03Count = 0, tx77Count = 0, noStockCount = 0;
+                    foreach (var kv in grouped)
+                    {
+                        var g = kv.Value;
+                        double aQoh = GetNum(g, "tx03Qoh", 0.0);
+                        double bQoh = GetNum(g, "tx77Qoh", 0.0);
+                        string prim = GetStr(g, "primaryDc");
+                        string pickFrom = "NO_STOCK", rule = "NO_PICKABLE_STOCK", sp = "", rt = "";
+                        bool ovr = false, manifest = false;
+                        if (aQoh > 0)
+                        {
+                            pickFrom = "TX03"; tx03Count++; sp = "TX3K"; rt = "LOCAL_KIT";
+                            ovr = (prim == "TX77" || prim == "B");
+                            if (ovr) { overrideCount++; rule = "DC_A_FIRST_PICK_OVERRIDE (TX03 numeric QOH=" + aQoh + " overrides primary TX77)"; }
+                            else { rule = "DC_A_PRIMARY_PICK (TX03 QOH=" + aQoh + ")"; }
+                        }
+                        else if (bQoh > 0)
+                        {
+                            pickFrom = "TX77"; tx77Count++; sp = "TXK7"; rt = "DA KIT"; manifest = true;
+                            rule = "TX77_TXK7_DAKIT_LINEHAUL (TX03 QOH=0 -> TX77 alpha/MC QOH=" + bQoh + " via TXK7 / DA KIT)";
+                        }
+                        else { noStockCount++; }
+                        decisions.Add(new Dictionary<string, object>
+                        {
+                            { "sku", g["sku"] }, { "description", g["description"] }, { "uom", g["uom"] },
+                            { "requestedQty", g["requestedQty"] }, { "primaryDc", prim },
+                            { "tx03Qoh", aQoh }, { "tx77Qoh", bQoh },
+                            { "tx03Bins", g["tx03Bins"] }, { "tx77Bins", g["tx77Bins"] },
+                            { "pickFrom", pickFrom }, { "overrodePrimaryTx77", ovr },
+                            { "shippingPoint", sp }, { "route", rt },
+                            { "driverManifestRequired", manifest }, { "rule", rule }
+                        });
+                    }
+                    var ppRes = new Dictionary<string, object>
+                    {
+                        { "evaluatedAt", UtcNowIso() },
+                        { "governance", "DC_A_FIRST_PICK (TX03 > TX77) | TXK7 / DA KIT Bridge" },
+                        { "summary", new Dictionary<string, object> {
+                            { "skuCount", decisions.Count }, { "pickTx03Count", tx03Count }, { "pickTx77Count", tx77Count },
+                            { "noStockCount", noStockCount }, { "overrideCount", overrideCount }, { "excludedInterimCount", excludedBins.Count }
+                        }},
+                        { "decisions", decisions },
+                        { "excludedInterimBins", excludedBins }
+                    };
+                    _relational["lastCampusPickPriority"] = ppRes;
+                    AppendAudit(actor, persona, "campus.pick_priority.evaluated", "TX03/TX77", "SKUs=" + decisions.Count + ", Overrides=" + overrideCount + ", ExcludedInterim=" + excludedBins.Count);
+                }
+                else if (action == "campus.shadow_pick.confirm")
+                {
+                    string sku = GetStr(payload, "sku").Trim().ToUpperInvariant();
+                    string dc = GetStr(payload, "dc", "TX77").Trim().ToUpperInvariant();
+                    string bin = GetStr(payload, "bin", "R01-01-A1").Trim().ToUpperInvariant();
+                    double reqQty = GetNum(payload, "requestedQty", 0.0);
+                    double pickedQty = GetNum(payload, "pickedQty", 0.0);
+                    string uom = GetStr(payload, "uom").Trim();
+                    string desc = GetStr(payload, "description", sku).Trim();
+                    string trailerNo = GetStr(payload, "trailerNo", "TRL-TX77-PM").Trim();
+                    bool allowOvr = GetBool(payload, "allowOverpickOverride", false);
+                    string gpPost = GetStr(payload, "governancePosture", "").Trim().ToUpperInvariant();
+                    bool flowComp = GetBool(payload, "flowCompensate", false) || gpPost == "HOMEOSTATIC_AUTO_COMPENSATE" || gpPost == "PASSIVE_SHADOW_OBSERVER";
+                    bool revAvail = GetBool(payload, "reverseLogisticsAvailable", false);
+
+                    if (string.IsNullOrEmpty(sku)) { httpStatus = 400; return ErrorObj("SKU is required for campus.shadow_pick.confirm."); }
+                    if (reqQty <= 0) { httpStatus = 400; return ErrorObj("requestedQty must be > 0."); }
+
+                    bool uomInferred = false;
+                    double uomConf = 1.0;
+                    if (string.IsNullOrEmpty(uom))
+                    {
+                        if (!flowComp)
+                        {
+                            httpStatus = 400;
+                            return ErrorObj("GAP-05 Blocked: Unit of Measure (UOM) is mandatory on TX03/TX77 campus picks.");
+                        }
+                        uom = "EA";
+                        foreach (object itO in EnsureList(_relational, "items"))
+                        {
+                            var itD = itO as Dictionary<string, object>;
+                            if (itD != null && GetStr(itD, "sku").ToUpperInvariant() == sku)
+                            {
+                                string cu = GetStr(itD, "uom", GetStr(itD, "sellingUom"));
+                                if (!string.IsNullOrEmpty(cu)) uom = cu;
+                                break;
+                            }
+                        }
+                        uomInferred = true;
+                        uomConf = 0.92;
+                    }
+
+                    double remDrawn = 0.0;
+                    double remCaptured = 0.0;
+                    double revQty = 0.0;
+                    double allocFromPick = pickedQty;
+                    if (flowComp)
+                    {
+                        var remList = EnsureList(_relational, "remnantBufferLedger");
+                        double stillNeeded = reqQty;
+                        for (int ri = 0; ri < remList.Count && stillNeeded > 0; ri++)
+                        {
+                            var rr = remList[ri] as Dictionary<string, object>;
+                            if (rr == null || GetStr(rr, "sku").ToUpperInvariant() != sku) continue;
+                            double avail = GetNum(rr, "availableRemnant", 0.0);
+                            if (avail <= 0) continue;
+                            double take = Math.Min(stillNeeded, avail);
+                            rr["availableRemnant"] = Math.Round(avail - take, 4);
+                            rr["status"] = (avail - take) <= 0.0001 ? "DEPLETED" : "PARTIAL";
+                            remDrawn += take;
+                            stillNeeded -= take;
+                        }
+                        double netWhNeeded = Math.Max(0.0, reqQty - remDrawn);
+                        allocFromPick = Math.Min(pickedQty, netWhNeeded);
+                        double excess = Math.Max(0.0, pickedQty - netWhNeeded);
+                        if (excess > 0)
+                        {
+                            if (revAvail) { revQty = excess; }
+                            else
+                            {
+                                remCaptured = excess;
+                                remList.Insert(0, new Dictionary<string, object> {
+                                    { "remnantId", "REM-" + NowEpoch() + "-" + (remList.Count + 1) },
+                                    { "sku", sku }, { "dc", dc }, { "uom", uom },
+                                    { "availableRemnant", Math.Round(excess, 4) },
+                                    { "initialQty", Math.Round(excess, 4) },
+                                    { "source", "CASE_PACK_SURPLUS" }, { "status", "AVAILABLE" },
+                                    { "createdAt", UtcNowIso() }
+                                });
+                                while (remList.Count > 200) remList.RemoveAt(remList.Count - 1);
+                            }
+                        }
+                    }
+                    else if (pickedQty > reqQty && !allowOvr)
+                    {
+                        httpStatus = 400;
+                        return ErrorObj("GAP-15 Overpick Guard Blocked: Picked qty (" + pickedQty + ") exceeds exact directed request (" + reqQty + "). Unallocated extras distort Bin 851 & TX77 99.84% accuracy.");
+                    }
+
+                    bool consBalanced = Math.Abs((allocFromPick + remCaptured + revQty) - pickedQty) < 0.0001;
+                    var ledger = EnsureList(_relational, "campusShadowLedger");
+                    string eid = "SHD-" + NowEpoch() + "-" + (ledger.Count + 1);
+                    var entry = new Dictionary<string, object>
+                    {
+                        { "entryId", eid }, { "sku", sku }, { "dc", dc }, { "bin", bin },
+                        { "requestedQty", reqQty }, { "pickedQty", pickedQty }, { "uom", uom },
+                        { "uomInferred", uomInferred }, { "uomConfidence", uomConf },
+                        { "description", desc }, { "trailerNo", trailerNo },
+                        { "allocatedFromPickQty", allocFromPick }, { "remnantDrawnDownQty", remDrawn },
+                        { "remnantCapturedQty", remCaptured }, { "reverseReturnQty", revQty },
+                        { "conservationBalanced", consBalanced },
+                        { "operator", actor }, { "confirmedAt", UtcNowIso() },
+                        { "flushWindow", "01:00 CST SAP Flush" },
+                        { "governance", flowComp ? "HOMEOSTATIC_FLOW_COMPENSATED" : "EXTERNAL_SHADOW_LEDGER_ONLY" }
+                    };
+                    ledger.Insert(0, entry);
+                    while (ledger.Count > 200) ledger.RemoveAt(ledger.Count - 1);
+                    AppendAudit(actor, persona, "campus.shadow_pick.confirmed", eid, sku + " " + pickedQty + "/" + reqQty + " " + uom + " @" + dc + "/" + bin + (flowComp ? (" [RemDrawn=" + remDrawn + ", RemCap=" + remCaptured + "]") : ""));
+                }
+                else if (action == "spectrum.resolve")
+                {
+                    var sc = EnsureDict(_relational, "spectrumConfig");
+                    string arch = GetStr(payload, "archetype", GetStr(sc, "activeArchetype", "UNIVERSAL_HOMEOSTATIC_FLOW")).Trim().ToUpperInvariant();
+                    sc["activeArchetype"] = arch;
+                    string s1 = GetStr(payload, "topologyMode", GetStr(sc, "topologyMode", "VIRTUAL_RINGFENCED_POOL"));
+                    string s2 = GetStr(payload, "pickIntegrityMode", GetStr(sc, "pickIntegrityMode", "CASE_PACK_REMNANT_FLOW"));
+                    string s3 = GetStr(payload, "dataIngestionMode", GetStr(sc, "dataIngestionMode", "STALE_SNAPSHOT_DECAY"));
+                    string s4 = GetStr(payload, "contentionFlowMode", GetStr(sc, "contentionFlowMode", "DYNAMIC_CONJUNCTIVE_SHIELD"));
+                    string s5 = GetStr(payload, "splitFulfillmentMode", GetStr(sc, "splitFulfillmentMode", "PARETO_COST_SLA_DYNAMIC"));
+                    string s6 = GetStr(payload, "temporalCadenceMode", GetStr(sc, "temporalCadenceMode", "AD_HOC_ROVING_DOCK"));
+                    string s7 = GetStr(payload, "governancePosture", GetStr(sc, "governancePosture", "HOMEOSTATIC_AUTO_COMPENSATE"));
+                    sc["topologyMode"] = s1; sc["pickIntegrityMode"] = s2; sc["dataIngestionMode"] = s3;
+                    sc["contentionFlowMode"] = s4; sc["splitFulfillmentMode"] = s5; sc["temporalCadenceMode"] = s6;
+                    sc["governancePosture"] = s7;
+
+                    string sku = GetStr(payload, "sku", "SKU-BLIND-CUSTOM").Trim().ToUpperInvariant();
+                    string dc = GetStr(payload, "dc", "TX77").Trim().ToUpperInvariant();
+                    string uom = GetStr(payload, "uom", "").Trim();
+                    bool uomInferred = false;
+                    double uomConf = 1.0;
+                    if (string.IsNullOrEmpty(uom))
+                    {
+                        uom = "EA";
+                        foreach (object itO in EnsureList(_relational, "items"))
+                        {
+                            var itD = itO as Dictionary<string, object>;
+                            if (itD != null && GetStr(itD, "sku").ToUpperInvariant() == sku)
+                            {
+                                string cu = GetStr(itD, "uom", GetStr(itD, "sellingUom"));
+                                if (!string.IsNullOrEmpty(cu)) uom = cu;
+                                break;
+                            }
+                        }
+                        uomInferred = true;
+                        uomConf = 0.92;
+                    }
+
+                    double reqQty = GetNum(payload, "requestedQty", 25.0);
+                    double pickedQty = GetNum(payload, "pickedQty", 30.0);
+                    double rawQoh = GetNum(payload, "rawSystemicQoh", 120.0);
+                    double interimQty = GetNum(payload, "interimQty", 10.0);
+                    bool virtPresent = GetBool(payload, "virtualWarehousesPresent", true);
+                    double virtUnbacked = virtPresent ? GetNum(payload, "virtualAllocatedUnbackedQty", 18.0) : 0.0;
+                    double snapAgeHrs = GetNum(payload, "snapshotAgeHours", 12.0);
+                    double burnPerHr = GetNum(payload, "hourlyMroBurnRate", 1.5);
+                    double stalenessDecay = Math.Round(snapAgeHrs * burnPerHr, 2);
+                    double effectiveTrueAtp = Math.Round(Math.Max(0.0, rawQoh - interimQty - virtUnbacked - stalenessDecay), 2);
+                    bool revAvail = GetBool(payload, "reverseLogisticsAvailable", false);
+
+                    var remList = EnsureList(_relational, "remnantBufferLedger");
+                    double remDrawn = 0.0;
+                    double stillNeeded = reqQty;
+                    for (int ri = 0; ri < remList.Count && stillNeeded > 0; ri++)
+                    {
+                        var rr = remList[ri] as Dictionary<string, object>;
+                        if (rr == null || GetStr(rr, "sku").ToUpperInvariant() != sku) continue;
+                        double avail = GetNum(rr, "availableRemnant", 0.0);
+                        if (avail <= 0) continue;
+                        double take = Math.Min(stillNeeded, avail);
+                        rr["availableRemnant"] = Math.Round(avail - take, 4);
+                        rr["status"] = (avail - take) <= 0.0001 ? "DEPLETED" : "PARTIAL";
+                        remDrawn += take;
+                        stillNeeded -= take;
+                    }
+                    double netPickNeeded = Math.Max(0.0, reqQty - remDrawn);
+                    double allocFromPick = Math.Min(pickedQty, netPickNeeded);
+                    double excess = Math.Max(0.0, pickedQty - netPickNeeded);
+                    double remCaptured = 0.0;
+                    double revQty = 0.0;
+                    if (excess > 0)
+                    {
+                        if (revAvail) { revQty = excess; }
+                        else
+                        {
+                            remCaptured = excess;
+                            remList.Insert(0, new Dictionary<string, object> {
+                                { "remnantId", "REM-" + NowEpoch() + "-" + (remList.Count + 1) },
+                                { "sku", sku }, { "dc", dc }, { "uom", uom },
+                                { "availableRemnant", Math.Round(excess, 4) },
+                                { "initialQty", Math.Round(excess, 4) },
+                                { "source", "FLOW7_CASE_PACK_SURPLUS" }, { "status", "AVAILABLE" },
+                                { "createdAt", UtcNowIso() }
+                            });
+                            while (remList.Count > 200) remList.RemoveAt(remList.Count - 1);
+                        }
+                    }
+                    double remBalAfter = 0.0;
+                    foreach (object rO in remList)
+                    {
+                        var rD = rO as Dictionary<string, object>;
+                        if (rD != null && GetStr(rD, "sku").ToUpperInvariant() == sku) remBalAfter += GetNum(rD, "availableRemnant", 0.0);
+                    }
+                    double consDelta = Math.Round((allocFromPick + remCaptured + revQty) - pickedQty, 6);
+
+                    int bomK = (int)Math.Max(1, GetNum(payload, "bomComponentCount", 12));
+                    double avgP = Math.Min(0.999, Math.Max(0.05, GetNum(payload, "avgComponentAvail", 0.948)));
+                    double unprotPct = Math.Round(Math.Pow(avgP, bomK) * 100.0, 2);
+                    int dynHoriz = Math.Min(21, Math.Max(1, (int)Math.Ceiling(2.0 + 9.5 * (-bomK * Math.Log(avgP)))));
+
+                    double splitCost = GetNum(payload, "splitCostPerShipmentUsd", 42.0);
+                    double delayPen = GetNum(payload, "delayPenaltyPerDayUsd", 65.0);
+                    double waitDays = GetNum(payload, "consolidationWaitDays", 2.0);
+                    int recSplits = (delayPen * waitDays > splitCost) ? 2 : 1;
+
+                    var resObj = new Dictionary<string, object>
+                    {
+                        { "resolvedAt", UtcNowIso() },
+                        { "framework", "FLOW-7" },
+                        { "archetype", arch },
+                        { "mandatesRequired", 0 },
+                        { "operationalBlocksTriggered", 0 },
+                        { "sku", sku }, { "dc", dc },
+                        { "resolvedUom", uom }, { "uomInferred", uomInferred }, { "uomConfidence", uomConf },
+                        { "schemaFlowStatus", "AUTO_RESOLVED_NO_MANDATE" },
+                        { "virtualWarehousesPresent", virtPresent }, { "virtualRingFenceQty", virtUnbacked },
+                        { "snapshotAgeHours", snapAgeHrs }, { "stalenessDecayReserveQty", stalenessDecay },
+                        { "rawSystemicQoh", rawQoh }, { "interimExcludedQty", interimQty }, { "effectiveTrueAtp", effectiveTrueAtp },
+                        { "requestedQty", reqQty }, { "pickedQty", pickedQty },
+                        { "remnantDrawnDownQty", Math.Round(remDrawn, 4) },
+                        { "allocatedFromNewPickQty", Math.Round(allocFromPick, 4) },
+                        { "remnantCapturedQty", Math.Round(remCaptured, 4) },
+                        { "reverseReturnQty", Math.Round(revQty, 4) },
+                        { "totalRemnantBalanceAfter", Math.Round(remBalAfter, 4) },
+                        { "conservationDelta", consDelta },
+                        { "integrityInvariantBalanced", Math.Abs(consDelta) < 0.0001 },
+                        { "bomComponentCount", bomK }, { "avgComponentAvail", avgP },
+                        { "unprotectedKitReadinessPct", unprotPct }, { "dynamicCommitHorizonDays", dynHoriz },
+                        { "recommendedSplitCount", recSplits },
+                        { "splitEconomicSavingUsd", Math.Round((delayPen * waitDays) - splitCost, 2) },
+                        { "coordinates", new Dictionary<string, object> {
+                            { "s1Topology", s1 }, { "s2PickIntegrity", s2 }, { "s3DataIngestion", s3 },
+                            { "s4ContentionFlow", s4 }, { "s5SplitFulfillment", s5 }, { "s6TemporalCadence", s6 },
+                            { "s7GovernancePosture", s7 }
+                        }}
+                    };
+                    _relational["lastSpectrumResolution"] = resObj;
+                    AppendAudit(actor, persona, "spectrum.resolved", arch, sku + " effATP=" + effectiveTrueAtp + ", remDrawn=" + remDrawn + ", remCap=" + remCaptured + ", horizon=" + dynHoriz + "d");
+                }
+                else if (action == "pcat.velocity.evaluate")
+                {
+                    var pcatEval = EvaluatePcatVelocity(payload);
+                    _relational["lastPcatEvaluation"] = pcatEval;
+                    AppendAudit(actor, persona, "pcat.velocity.evaluated", GetStr(pcatEval, "pcatId", "CUSTOM"), "tier=" + GetStr(pcatEval, "paretoTier", "C") + ", score=" + GetNum(pcatEval, "compScore", 0.0));
+                }
+                else if (action == "sveedly.route.compute")
+                {
+                    var routeRes = ComputeSveedlyRoute(payload);
+                    var sveedly = EnsureDict(_relational, "sveedlyGisNetwork");
+                    sveedly["lastSveedlyRoute"] = routeRes;
+                    _relational["lastSveedlyRoute"] = routeRes;
+                    AppendAudit(actor, persona, "sveedly.route.computed", GetStr(routeRes, "fromNode") + "->" + GetStr(routeRes, "toNode"), "mode=" + GetStr(routeRes, "travelMode") + ", hrs=" + GetNum(routeRes, "selectedHours", 0.0));
+                }
+                else if (action == "portfolio.hub.optimize")
+                {
+                    var hubOpt = EvaluateHubOptimization(payload);
+                    _relational["lastHubOptimization"] = hubOpt;
+                    AppendAudit(actor, persona, "scp.hub.optimized", GetStr(hubOpt, "lane"), GetStr(hubOpt, "disposition") + " util=" + GetNum(hubOpt, "consolidatedUtilPct", 0.0) + "%");
+                }
+                else if (action == "portfolio.plant_id.evaluate")
+                {
+                    var plantEval = EvaluatePlantCutoverKbd(payload);
+                    _relational["lastPlantCutoverEval"] = plantEval;
+                    AppendAudit(actor, persona, "scp.plant_id.evaluated", GetStr(plantEval, "plantId"), "score=" + GetNum(plantEval, "readinessScorePct", 0.0) + "% " + GetStr(plantEval, "goLiveDisposition"));
+                }
+                else if (action == "portfolio.execution.guard")
+                {
+                    var execGuard = EvaluateFourWallAndRevRecGuard(payload);
+                    _relational["lastExecutionGuard"] = execGuard;
+                    AppendAudit(actor, persona, "scp.execution.guarded", GetStr(execGuard, "huId"), "sto=" + GetStr(execGuard, "stoDisposition") + ", dupBlocked=" + GetBool(execGuard, "duplicatePickPrevented", true));
+                }
+                else if (action == "portfolio.graph.attribute")
+                {
+                    var ga = EvaluateGraphNetworkAttribution(payload);
+                    _relational["lastGraphAttribution"] = ga;
+                    AppendAudit(actor, persona, "scp.graph.attributed", GetStr(ga, "originNode"), "amp=" + GetNum(ga, "originAmplificationFactor", 1.0) + "x, keystone=" + GetStr(ga, "keystoneBottleneckEdge"));
                 }
                 else
                 {
@@ -3933,6 +5010,539 @@ namespace HolonHubLive
             }
         }
 
+        private Dictionary<string, object> EvaluatePcatVelocity(Dictionary<string, object> payload)
+        {
+            string pcatId = GetStr(payload, "pcatId", GetStr(payload, "pcat", "1524")).Trim();
+            string sku = GetStr(payload, "sku", "").Trim();
+            double gsar = GetNum(payload, "gsar", 0.0);
+            double units = GetNum(payload, "units", 0.0);
+            double lines = GetNum(payload, "lines", 0.0);
+            string desc = GetStr(payload, "desc", "");
+            var pvi = EnsureDict(_relational, "pcatVelocityIntelligence");
+            if (gsar <= 0.0 && units <= 0.0 && lines <= 0.0)
+            {
+                var topPcats = EnsureList(pvi, "topPcats");
+                foreach (object rowObj in topPcats)
+                {
+                    var row = rowObj as Dictionary<string, object>;
+                    if (row != null && string.Equals(GetStr(row, "pcat"), pcatId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        gsar = GetNum(row, "r12Gsar", gsar);
+                        units = GetNum(row, "r12Units", units);
+                        lines = GetNum(row, "r12Lines", lines);
+                        if (string.IsNullOrEmpty(desc)) desc = GetStr(row, "desc", desc);
+                        break;
+                    }
+                }
+            }
+            if (string.IsNullOrEmpty(desc)) desc = string.IsNullOrEmpty(sku) ? ("PCAT " + pcatId) : ("SKU " + sku);
+            double compScore = Math.Round((Math.Max(0.0, gsar) * 0.50) + (Math.Max(0.0, units) * 0.30) + (Math.Max(0.0, lines) * 0.20), 2);
+            string tier = "D";
+            if (payload.ContainsKey("cumCompPct") && payload["cumCompPct"] != null)
+            {
+                double cumPct = GetNum(payload, "cumCompPct", 1.0);
+                if (cumPct > 1.0) cumPct = cumPct / 100.0;
+                tier = cumPct < 0.63 ? "A" : (cumPct < 0.88 ? "B" : (cumPct < 0.96 ? "C" : "D"));
+            }
+            else
+            {
+                tier = compScore >= 15000000.0 ? "A" : (compScore >= 3500000.0 ? "B" : (compScore >= 750000.0 ? "C" : "D"));
+            }
+            string slotZone = tier == "A" ? "GOLDEN_A_PRIMARY" : (tier == "B" ? "VELOCITY_B_FORWARD" : (tier == "C" ? "STANDARD_C_RESERVE" : "LONGTAIL_D_REMNANT_DROPSHIP"));
+            int horizAdj = tier == "A" ? 4 : (tier == "B" ? 2 : (tier == "C" ? 0 : -2));
+            return new Dictionary<string, object>
+            {
+                { "evaluatedAt", UtcNowIso() },
+                { "pcatId", pcatId },
+                { "sku", sku },
+                { "desc", desc },
+                { "formula", "(GREATEST(GSAR, 0) * 0.50) + (GREATEST(UNITS, 0) * 0.30) + (LINES * 0.20)" },
+                { "gsar", gsar },
+                { "units", units },
+                { "lines", lines },
+                { "compScore", compScore },
+                { "paretoTier", tier },
+                { "slottingZone", slotZone },
+                { "horizonAdjustmentDays", horizAdj },
+                { "mandatesRequired", 0 }
+            };
+        }
+
+        private Dictionary<string, object> ComputeSveedlyPathForMode(Dictionary<string, object> net, string fromId, string toId, string mode, string strategy, out List<Dictionary<string, object>> legs)
+        {
+            legs = new List<Dictionary<string, object>>();
+            var nodesList = EnsureList(net, "nodes");
+            var edgesList = EnsureList(net, "edges");
+            var nodeMap = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+            foreach (object nObj in nodesList)
+            {
+                var nd = nObj as Dictionary<string, object>;
+                if (nd != null) nodeMap[GetStr(nd, "id")] = nd;
+            }
+            if (!nodeMap.ContainsKey(fromId) && nodeMap.Count > 0)
+            {
+                foreach (string k in nodeMap.Keys) { fromId = k; break; }
+            }
+            if (!nodeMap.ContainsKey(toId))
+            {
+                toId = nodeMap.ContainsKey("TX77") ? "TX77" : fromId;
+            }
+            var dist = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            var prevEdge = new Dictionary<string, Dictionary<string, object>>(StringComparer.OrdinalIgnoreCase);
+            var prevNode = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string nid in nodeMap.Keys) dist[nid] = double.MaxValue / 4.0;
+            dist[fromId] = 0.0;
+
+            for (int iter = 0; iter < nodeMap.Count; iter++)
+            {
+                string u = null;
+                double best = double.MaxValue / 4.0;
+                foreach (string nid in nodeMap.Keys)
+                {
+                    if (!visited.Contains(nid) && dist[nid] < best) { best = dist[nid]; u = nid; }
+                }
+                if (u == null || u.Equals(toId, StringComparison.OrdinalIgnoreCase)) break;
+                visited.Add(u);
+                foreach (object eObj in edgesList)
+                {
+                    var edge = eObj as Dictionary<string, object>;
+                    if (edge == null) continue;
+                    string ef = GetStr(edge, "from");
+                    string et = GetStr(edge, "to");
+                    string v = null;
+                    if (ef.Equals(u, StringComparison.OrdinalIgnoreCase)) v = et;
+                    else if (et.Equals(u, StringComparison.OrdinalIgnoreCase)) v = ef;
+                    if (v == null || visited.Contains(v)) continue;
+
+                    double distMi = GetNum(edge, "distanceMi", 50.0);
+                    double baseHrs = GetNum(edge, "baseHours", 2.0);
+                    double stagHrs = GetNum(edge, "stagingHours", 4.0);
+                    double fric = GetNum(edge, "frictionScore", 0.2);
+                    string reg = GetStr(edge, "regime", "linehaul_ltl");
+                    bool useRelay = mode.Equals("relay", StringComparison.OrdinalIgnoreCase) && distMi >= 120.0;
+                    double effStag = useRelay ? (stagHrs * 0.5) : stagHrs;
+                    double legHrs = baseHrs + effStag;
+                    double w = legHrs;
+                    if (strategy.Equals("lowest_friction", StringComparison.OrdinalIgnoreCase)) w = legHrs * (1.0 + fric);
+                    else if (strategy.Equals("linehaul_first", StringComparison.OrdinalIgnoreCase)) w = legHrs * ((reg == "linehaul_ltl" || reg == "dedicated_ftl" || reg == "intermodal_rail") ? 0.70 : 1.15);
+                    else if (strategy.Equals("spoke_first", StringComparison.OrdinalIgnoreCase)) w = legHrs * ((reg == "campus_shuttle" || reg == "ocean_drayage") ? 0.75 : 1.05);
+
+                    if (dist[u] + w < dist[v])
+                    {
+                        dist[v] = dist[u] + w;
+                        prevNode[v] = u;
+                        prevEdge[v] = edge;
+                    }
+                }
+            }
+
+            var pathIds = new List<string>();
+            string cur = toId;
+            pathIds.Add(cur);
+            while (prevNode.ContainsKey(cur))
+            {
+                string p = prevNode[cur];
+                pathIds.Add(p);
+                cur = p;
+                if (pathIds.Count > 32) break;
+            }
+            pathIds.Reverse();
+
+            double totalHours = 0.0;
+            double totalDistMi = 0.0;
+            double totalCost = 0.0;
+            double totalStagingSaved = 0.0;
+            for (int i = 0; i < pathIds.Count - 1; i++)
+            {
+                string a = pathIds[i];
+                string b = pathIds[i + 1];
+                Dictionary<string, object> edge = prevEdge.ContainsKey(b) ? prevEdge[b] : null;
+                if (edge == null) continue;
+                double distMi = GetNum(edge, "distanceMi", 50.0);
+                double baseHrs = GetNum(edge, "baseHours", 2.0);
+                double stagHrs = GetNum(edge, "stagingHours", 4.0);
+                bool useRelay = mode.Equals("relay", StringComparison.OrdinalIgnoreCase) && distMi >= 120.0;
+                double effStag = useRelay ? (stagHrs * 0.5) : stagHrs;
+                double legHrs = Math.Round(baseHrs + effStag, 2);
+                totalHours += legHrs;
+                totalDistMi += distMi;
+                totalCost += GetNum(edge, "costPerUnit", 3.0);
+                if (useRelay) totalStagingSaved += (stagHrs * 0.5);
+                legs.Add(new Dictionary<string, object>
+                {
+                    { "from", a }, { "to", b }, { "regime", GetStr(edge, "regime") },
+                    { "distanceMi", distMi }, { "cumulativeDistanceMi", Math.Round(totalDistMi, 1) },
+                    { "legHours", legHrs }, { "cumulativeHours", Math.Round(totalHours, 2) },
+                    { "effectiveStagingHours", Math.Round(effStag, 2) },
+                    { "frictionScore", GetNum(edge, "frictionScore", 0.2) }
+                });
+            }
+
+            var waypoints = new ArrayList();
+            double cumMi = 0.0;
+            double cumHrs = 0.0;
+            for (int i = 0; i < pathIds.Count; i++)
+            {
+                string nid = pathIds[i];
+                Dictionary<string, object> nd = nodeMap.ContainsKey(nid) ? nodeMap[nid] : new Dictionary<string, object>();
+                if (i > 0 && i - 1 < legs.Count)
+                {
+                    cumMi = GetNum(legs[i - 1], "cumulativeDistanceMi", cumMi);
+                    cumHrs = GetNum(legs[i - 1], "cumulativeHours", cumHrs);
+                }
+                waypoints.Add(new Dictionary<string, object>
+                {
+                    { "step", i + 1 },
+                    { "nodeId", nid },
+                    { "name", GetStr(nd, "name", nid) },
+                    { "role", GetStr(nd, "role", "Hub") },
+                    { "lat", GetNum(nd, "lat", 32.78) },
+                    { "lon", GetNum(nd, "lon", -96.80) },
+                    { "cumulativeDistanceMi", cumMi },
+                    { "cumulativeHours", cumHrs },
+                    { "scenePreset", GetStr(nd, "scenePreset", "tx03_flower_mound") },
+                    { "friction", nd.ContainsKey("friction") ? nd["friction"] : new Dictionary<string, object>() }
+                });
+            }
+
+            string targetScene = "tx77_mountain_creek";
+            if (nodeMap.ContainsKey(toId)) targetScene = GetStr(nodeMap[toId], "scenePreset", targetScene);
+            return new Dictionary<string, object>
+            {
+                { "fromNode", fromId },
+                { "toNode", toId },
+                { "travelMode", mode },
+                { "strategy", strategy },
+                { "totalHours", Math.Round(totalHours, 2) },
+                { "totalDistanceMi", Math.Round(totalDistMi, 1) },
+                { "totalCostPerUnit", Math.Round(totalCost, 2) },
+                { "stagingHoursSaved", Math.Round(totalStagingSaved, 2) },
+                { "path", pathIds.ToArray() },
+                { "legs", legs.ToArray() },
+                { "waypoints", waypoints },
+                { "destinationScenePreset", targetScene }
+            };
+        }
+
+        private Dictionary<string, object> ComputeSveedlyRoute(Dictionary<string, object> payload)
+        {
+            string fromNode = GetStr(payload, "fromNode", "LAX-PORT").Trim();
+            string toNode = GetStr(payload, "toNode", "TX77").Trim();
+            string travelMode = GetStr(payload, "travelMode", "relay").Trim().ToLowerInvariant();
+            string strategy = GetStr(payload, "strategy", "fastest").Trim().ToLowerInvariant();
+            string cargoSku = GetStr(payload, "cargoSku", "SKU-FLOW7-PACK").Trim();
+            var net = EnsureDict(_relational, "sveedlyGisNetwork");
+
+            List<Dictionary<string, object>> relayLegs;
+            var relayRes = ComputeSveedlyPathForMode(net, fromNode, toNode, "relay", strategy, out relayLegs);
+            List<Dictionary<string, object>> expLegs;
+            var expRes = ComputeSveedlyPathForMode(net, fromNode, toNode, "expedition", strategy, out expLegs);
+            var activeRes = travelMode == "expedition" ? expRes : relayRes;
+            double rHrs = GetNum(relayRes, "totalHours", 0.0);
+            double eHrs = GetNum(expRes, "totalHours", 0.0);
+
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "computedAt", UtcNowIso() },
+                { "fromNode", GetStr(activeRes, "fromNode") },
+                { "toNode", GetStr(activeRes, "toNode") },
+                { "travelMode", travelMode },
+                { "strategy", strategy },
+                { "cargoSku", cargoSku },
+                { "selectedHours", GetNum(activeRes, "totalHours", 0.0) },
+                { "relayHours", rHrs },
+                { "expeditionHours", eHrs },
+                { "relayHoursSaved", Math.Round(eHrs - rHrs, 2) },
+                { "totalDistanceMi", GetNum(activeRes, "totalDistanceMi", 0.0) },
+                { "totalCostPerUnit", GetNum(activeRes, "totalCostPerUnit", 0.0) },
+                { "path", activeRes["path"] },
+                { "legs", activeRes["legs"] },
+                { "waypoints", activeRes["waypoints"] },
+                { "destinationScenePreset", GetStr(activeRes, "destinationScenePreset", "tx77_mountain_creek") },
+                { "renderBackends", new[] { "WebGPU-WGSL-Decoupled", "WebGL2-GLSL300-Fallback" } },
+                { "mandatesRequired", 0 }
+            };
+        }
+
+        private Dictionary<string, object> GetInternalizedParquetManifest()
+        {
+            lock (_stateLock)
+            {
+                var snapObj = new Dictionary<string, object>
+                {
+                    { "revision", GetNum(_relational, "revision", 1) },
+                    { "pcatVelocityIntelligence", _relational.ContainsKey("pcatVelocityIntelligence") ? _relational["pcatVelocityIntelligence"] : new Dictionary<string, object>() },
+                    { "sveedlyGisNetwork", _relational.ContainsKey("sveedlyGisNetwork") ? _relational["sveedlyGisNetwork"] : new Dictionary<string, object>() },
+                    { "spectrumConfig", _relational.ContainsKey("spectrumConfig") ? _relational["spectrumConfig"] : new Dictionary<string, object>() },
+                    { "quotes", EnsureList(_relational, "quotes") }
+                };
+                string jsonStr = NewSerializer().Serialize(snapObj);
+                byte[] rawBytes = Encoding.UTF8.GetBytes(jsonStr);
+                byte[] compBytes;
+                using (var ms = new MemoryStream())
+                {
+                    using (var gz = new GZipStream(ms, CompressionMode.Compress, true))
+                    {
+                        gz.Write(rawBytes, 0, rawBytes.Length);
+                    }
+                    compBytes = ms.ToArray();
+                }
+                double ratio = compBytes.Length > 0 ? Math.Round((double)rawBytes.Length / (double)compBytes.Length, 2) : 1.0;
+                return new Dictionary<string, object>
+                {
+                    { "ok", true },
+                    { "generatedAt", UtcNowIso() },
+                    { "engine", "duckdb-wasm-zstd-parquet-compatible" },
+                    { "parquetCompression", "ZSTD" },
+                    { "transportCompression", "gzip" },
+                    { "rawBytes", rawBytes.Length },
+                    { "compressedBytes", compBytes.Length },
+                    { "compressionRatio", ratio },
+                    { "internalizedGzipBase64", Convert.ToBase64String(compBytes) },
+                    { "markerStart", "/*__INTERNALIZED_STATE_START__*/" },
+                    { "markerEnd", "/*__INTERNALIZED_STATE_END__*/" },
+                    { "views", new[] { "v_pcat_velocity", "v_customer_pareto_tiers", "v_winning_relationships", "v_osq_quotes", "v_sveedly_corridors" } },
+                    { "snowflakeSqlApiV2", new Dictionary<string, object> {
+                        { "endpointTemplate", "https://<account>.snowflakecomputing.com/api/v2/statements" },
+                        { "tokenPersistence", "RAM_ONLY_NEVER_SAVED_TO_DISK" },
+                        { "authTypes", new[] { "PROGRAMMATIC_ACCESS_TOKEN", "OAUTH", "KEYPAIR_JWT" } },
+                        { "async202PollingSupported", true },
+                        { "multiPartitionJsonV2Supported", true },
+                        { "localBridgeUrl", "http://127.0.0.1:" + _port }
+                    }},
+                    { "mandatesRequired", 0 }
+                };
+            }
+        }
+
+        private Dictionary<string, object> GetPortfolioSummary()
+        {
+            lock (_stateLock)
+            {
+                var scp = EnsureDict(_relational, "scPortfolioHub");
+                return new Dictionary<string, object>
+                {
+                    { "ok", true },
+                    { "holonId", "x_sc_portfolio" },
+                    { "version", GetStr(scp, "version", "1.0.0") },
+                    { "revision", GetNum(_relational, "revision", 1) },
+                    { "mandatesRequired", 0 },
+                    { "portfolio", scp },
+                    { "lastHubOptimization", _relational.ContainsKey("lastHubOptimization") ? _relational["lastHubOptimization"] : null },
+                    { "lastPlantCutoverEval", _relational.ContainsKey("lastPlantCutoverEval") ? _relational["lastPlantCutoverEval"] : null },
+                    { "lastExecutionGuard", _relational.ContainsKey("lastExecutionGuard") ? _relational["lastExecutionGuard"] : null },
+                    { "lastGraphAttribution", _relational.ContainsKey("lastGraphAttribution") ? _relational["lastGraphAttribution"] : null }
+                };
+            }
+        }
+
+        private Dictionary<string, object> EvaluateHubOptimization(Dictionary<string, object> payload)
+        {
+            string lane = GetStr(payload, "lane", "JAX->FM/LAK").Trim();
+            double spokeWos = GetNum(payload, "spokeWos", 4.5);
+            double baseUtil = GetNum(payload, "baselineUtilPct", 54.0);
+            bool poCut = GetBool(payload, "poCut", true);
+            bool binSlotted = GetBool(payload, "binSlotted", true);
+            double uhiCube = GetNum(payload, "uhiCube", 507000.0);
+            int trailers = (int)GetNum(payload, "trailersCount", 190);
+            bool promoReady = (spokeWos >= 4.0) && poCut && binSlotted;
+            string disp = promoReady ? "READY_FOR_CONSOLIDATION" : "HOLD_PENDING_PROMO_CRITICAL_MASS";
+            double consUtil = promoReady ? Math.Min(94.0, Math.Round(baseUtil + 17.0, 1)) : baseUtil;
+            double savingsUsd = promoReady ? Math.Round(291000.0 + (trailers * 24000.0), 2) : 0.0;
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "evaluatedAt", UtcNowIso() },
+                { "lane", lane },
+                { "spokeWos", spokeWos },
+                { "poCut", poCut },
+                { "binSlotted", binSlotted },
+                { "promoCriticalMassMet", promoReady },
+                { "disposition", disp },
+                { "baselineUtilPct", baseUtil },
+                { "consolidatedUtilPct", consUtil },
+                { "uhiOverstockCube", uhiCube },
+                { "deepStorageTrailersAvoided", trailers },
+                { "annualTrailerCostAvoidanceUsd", trailers * 24000 },
+                { "totalUnlockedSavingsUsd", savingsUsd },
+                { "mandatesRequired", 0 }
+            };
+        }
+
+        private Dictionary<string, object> EvaluatePlantCutoverKbd(Dictionary<string, object> payload)
+        {
+            string plantId = GetStr(payload, "plantId", "IL31").Trim().ToUpperInvariant();
+            string kitMode = GetStr(payload, "kittingMode", "OFFSITE_HUB_BINS").Trim().ToUpperInvariant();
+            bool mixed515 = GetBool(payload, "mixedPo515Cleared", true);
+            bool altFlex = GetBool(payload, "altFlexBackorderEnabled", true);
+            bool edi214 = GetBool(payload, "edi214HubConfigured", true);
+            bool smoke = GetBool(payload, "carrierSmokePassed", true);
+            int checksPassed = (mixed515 ? 1 : 0) + (altFlex ? 1 : 0) + (edi214 ? 1 : 0) + (smoke ? 1 : 0);
+            double score = Math.Round((checksPassed / 4.0) * 100.0, 1);
+            string disp = (score >= 100.0) ? "GO_LIVE_READY" : (score >= 75.0 ? "CONDITIONAL_HYPERCARE_REQUIRED" : "PAUSE_PENDING_KBD_GATES");
+            var mitigations = new ArrayList();
+            if (!mixed515) mitigations.Add("Clear 515 receiving bin block on mixed POs before inbound start (PA50 lesson)");
+            if (!altFlex) mitigations.Add("Enable Alt-Flex backorder re-pointing across split plants");
+            if (!edi214) mitigations.Add("Configure EDI 214 transmission -> HubHDSupply");
+            if (!smoke) mitigations.Add("Run FedEx/UPS pre-go-live label tracking smoke test");
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "evaluatedAt", UtcNowIso() },
+                { "plantId", plantId },
+                { "kittingMode", kitMode },
+                { "mixedPo515Cleared", mixed515 },
+                { "altFlexBackorderEnabled", altFlex },
+                { "edi214HubConfigured", edi214 },
+                { "carrierSmokePassed", smoke },
+                { "readinessScorePct", score },
+                { "goLiveDisposition", disp },
+                { "hypercareWindow", "D0+5 / D0+14" },
+                { "mitigations", mitigations },
+                { "mandatesRequired", 0 }
+            };
+        }
+
+        private Dictionary<string, object> EvaluateFourWallAndRevRecGuard(Dictionary<string, object> payload)
+        {
+            string sessId = GetStr(payload, "sessionId", "PICK-SESS-AL04-77");
+            var reqPicks = EnsureList(payload, "pickIds");
+            var confPicks = EnsureList(payload, "alreadyConfirmedPickIds");
+            var confSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (object c in confPicks) confSet.Add(Convert.ToString(c));
+            var skippedDup = new ArrayList();
+            var netNew = new ArrayList();
+            foreach (object p in reqPicks)
+            {
+                string ps = Convert.ToString(p);
+                if (confSet.Contains(ps)) skippedDup.Add(ps);
+                else netNew.Add(ps);
+            }
+            bool dupPrevented = skippedDup.Count > 0 || reqPicks.Count == 0;
+            int stoAge = (int)GetNum(payload, "stoAgeDays", 22);
+            int maxAge = (int)GetNum(payload, "maxStoAgeDays", 14);
+            string stoDisp = stoAge > maxAge ? "KILL_AND_REALLOCATE" : "ACTIVE_FULFILL";
+            double ifcVar = GetNum(payload, "ifcVarianceUnits", 14.0);
+            bool ifcPhantom = ifcVar > 0.0;
+            string huId = GetStr(payload, "huId", "HU-GA02-900142");
+            int tempHu = (int)GetNum(payload, "tempHuOpenCount", 2);
+            bool snMasked = GetBool(payload, "serialMaskedReady", true);
+            bool descHu = GetBool(payload, "descartesHuFeed", true);
+            string revRecStatus = (tempHu == 0 && snMasked && descHu) ? "REVREC_AND_DEPARTURE_CLEARED" : "CLEANUP_TEMP_HU_AND_SYNC_SERIALLVL";
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "evaluatedAt", UtcNowIso() },
+                { "sessionId", sessId },
+                { "jenniferBr024Recovery", true },
+                { "duplicatePickPrevented", dupPrevented },
+                { "skippedDuplicatePickIds", skippedDup },
+                { "netNewPickIds", netNew },
+                { "stoAgeDays", stoAge },
+                { "maxStoAgeDays", maxAge },
+                { "stoDisposition", stoDisp },
+                { "ifcPhantomOnHandDetected", ifcPhantom },
+                { "ifcVarianceUnits", ifcVar },
+                { "huId", huId },
+                { "tempHuOpenCount", tempHu },
+                { "serialMaskedReady", snMasked },
+                { "descartesHuFeed", descHu },
+                { "revRecDisposition", revRecStatus },
+                { "mandatesRequired", 0 }
+            };
+        }
+
+        private Dictionary<string, object> EvaluateGraphNetworkAttribution(Dictionary<string, object> payload)
+        {
+            string origin = GetStr(payload, "originNode", "KIT-FLEX-TX03").Trim().ToUpperInvariant();
+            double shockPct = GetNum(payload, "shockPct", 25.0);
+            double alpha = Math.Max(0.1, Math.Min(0.95, GetNum(payload, "dampingAlpha", 0.78)));
+            double scale = Math.Max(0.05, shockPct / 25.0);
+
+            string[] nIds = new[] { "SUP-TIER2-RESIN", "IFC-LAX-POPPY", "KIT-FLEX-TX03", "PLANT-IL31-TX77", "PROMO-R52-265M", "LH-5CAMPUS-12.7M", "UHI-MONROE-CHINO", "EXEC-JENNIFER-BR024", "REVREC-HU-27.2M", "NORTHSTAR-OTIF-WC" };
+            string[] nLbl = new[] { "Sub-Tier Raw / Resin / Port Congestion", "IFC Inbound X-Dock & Chino/Poppy Flow", "Cross-Plant Kit / FlexLogic Reservation", "Multi-Building Plant ID KBDs (PA50/TX77/IL31/CA51)", "Spoke Promo Critical Mass (>=4 WOS, $265M R52)", "5-Campus Linehaul Consolidation ($12.7M)", "UHI (8W/20W) & Deep Storage Trailer Exit", "Jennifer 4-Wall Voice (BR-024) & Aged STO ForK", "RevRec ($25M) + HU Lookup + FLO Routing ($2.2M)", "FY30 North Star ($12.5B / 95% OTIF / 5.5x Turns)" };
+            double[] nDir = new[] { 4.2, 4.9, 2.2, 1.1, 14.5, 12.7, 6.4, 3.8, 27.2, 18.0 };
+            double[] nBps = new[] { 65.0, 70.0, 180.0, 140.0, 165.0, 95.0, 55.0, 120.0, 85.0, 210.0 };
+            int[,] edges = new[,] { {0,1}, {1,2}, {1,6}, {2,3}, {3,4}, {4,5}, {6,5}, {5,7}, {7,8}, {8,9}, {4,9} };
+            double[] weights = new[] { 0.72, 0.68, 0.76, 0.91, 0.84, 0.88, 0.61, 0.64, 0.85, 0.90, 0.78 };
+
+            int origIdx = Array.IndexOf(nIds, origin);
+            if (origIdx < 0) { origIdx = 2; origin = nIds[2]; }
+
+            double[] reach = new double[nIds.Length];
+            reach[origIdx] = 1.0;
+            for (int hop = 0; hop < nIds.Length; hop++)
+            {
+                for (int e = 0; e < weights.Length; e++)
+                {
+                    double cand = reach[edges[e, 0]] * weights[e] * alpha;
+                    if (cand > reach[edges[e, 1]]) reach[edges[e, 1]] = cand;
+                }
+            }
+
+            double[] sysVal = new double[nIds.Length];
+            for (int i = 0; i < nIds.Length; i++) sysVal[i] = nDir[i];
+            for (int it = 0; it < nIds.Length; it++)
+            {
+                for (int i = nIds.Length - 1; i >= 0; i--)
+                {
+                    double cSum = 0.0;
+                    for (int e = 0; e < weights.Length; e++)
+                    {
+                        if (edges[e, 0] == i) cSum += weights[e] * alpha * sysVal[edges[e, 1]];
+                    }
+                    sysVal[i] = Math.Round(nDir[i] + cSum, 2);
+                }
+            }
+
+            var attrList = new ArrayList();
+            double totalAttr = 0.0;
+            double totalBps = 0.0;
+            for (int i = 0; i < nIds.Length; i++)
+            {
+                double r = Math.Round(reach[i], 4);
+                double amp = Math.Round(sysVal[i] / Math.Max(0.1, nDir[i]), 2);
+                double bps = Math.Round(nBps[i] * (0.35 + 0.65 * r) * scale, 1);
+                if (r > 0.0) { totalAttr += nDir[i] * r * scale; totalBps += nBps[i] * r * scale; }
+                attrList.Add(new Dictionary<string, object>
+                {
+                    { "nodeId", nIds[i] },
+                    { "label", nLbl[i] },
+                    { "directValueM", nDir[i] },
+                    { "attributedSystemicValueM", sysVal[i] },
+                    { "amplificationFactor", amp },
+                    { "reachFromOrigin", r },
+                    { "otifImpactBps", bps }
+                });
+            }
+
+            var synth = new ArrayList();
+            synth.Add(new Dictionary<string, object> { { "capabilityId", "scn.subtier-contagion-shield" }, { "title", "Sub-Tier Contagion Early Warning & Pre-Stocking Shield" }, { "targetProblem", "Tier-2 disruptions compounding into 8W/20W UHI & stockouts" }, { "projectedAnnualValueM", 14.8 }, { "otifProtectedBps", 185 }, { "mandatesRequired", 0 }, { "contractDraft", new Dictionary<string, object> { { "holon", "x_sc_portfolio" }, { "capability", "scn.subtier-contagion-shield" }, { "action", "subtier.contagion.reroute" } } } });
+            synth.Add(new Dictionary<string, object> { { "capabilityId", "scn.working-capital-otif-frontier" }, { "title", "Joint Working-Capital <-> OTIF Pareto Frontier Optimizer" }, { "targetProblem", "5.5x Turns / UHI cube exit fighting 95% OTIF & Promo WOS" }, { "projectedAnnualValueM", 21.4 }, { "otifProtectedBps", 165 }, { "mandatesRequired", 0 }, { "contractDraft", new Dictionary<string, object> { { "holon", "x_sc_portfolio" }, { "capability", "scn.working-capital-otif-frontier" }, { "action", "portfolio.hub.optimize" } } } });
+            synth.Add(new Dictionary<string, object> { { "capabilityId", "scn.autonomous-backhaul-symbiosis" }, { "title", "Autonomous Multi-Campus Backhaul & Vendor Pickup Symbiosis" }, { "targetProblem", "Empty milk-run backhauls & 54% linehaul utilization pre-promo" }, { "projectedAnnualValueM", 9.6 }, { "otifProtectedBps", 95 }, { "mandatesRequired", 0 }, { "contractDraft", new Dictionary<string, object> { { "holon", "x_sc_portfolio" }, { "capability", "scn.autonomous-backhaul-symbiosis" }, { "action", "sveedly.route.compute" } } } });
+            synth.Add(new Dictionary<string, object> { { "capabilityId", "scn.self-healing-erp-digital-twin" }, { "title", "Self-Healing ERP Digital Twin (Zero-Dup Pick + Cash-to-Dock)" }, { "targetProblem", "Phantom QOH, STAGED_NOT_LOADED RevRec locks & BR-024 duplicates" }, { "projectedAnnualValueM", 27.2 }, { "otifProtectedBps", 140 }, { "mandatesRequired", 0 }, { "contractDraft", new Dictionary<string, object> { { "holon", "x_sc_portfolio" }, { "capability", "scn.self-healing-erp-digital-twin" }, { "action", "portfolio.execution.guard" } } } });
+
+            return new Dictionary<string, object>
+            {
+                { "ok", true },
+                { "evaluatedAt", UtcNowIso() },
+                { "originNode", origin },
+                { "shockPct", shockPct },
+                { "dampingAlpha", alpha },
+                { "originAmplificationFactor", Math.Round(sysVal[origIdx] / Math.Max(0.1, nDir[origIdx]), 2) },
+                { "originSystemicValueM", sysVal[origIdx] },
+                { "cascadeExposedValueM", Math.Round(totalAttr, 2) },
+                { "projectedOtifGainBps", Math.Round(totalBps, 1) },
+                { "keystoneBottleneckEdge", "KIT-FLEX-TX03->PLANT-IL31-TX77" },
+                { "keystoneShadowPriceM", 18.4 },
+                { "nodeAttributions", attrList },
+                { "synthesizedCapabilities", synth },
+                { "mandatesRequired", 0 }
+            };
+        }
+
         private Dictionary<string, object> MeshHello(Dictionary<string, object> body)
         {
             string peerId = GetStr(body, "nodeId", PeerNodeId).Trim();
@@ -4191,6 +5801,30 @@ namespace HolonHubLive
                             WriteJson(stream, 404, ErrorObj("CRM HTML file not found: " + _crmHtmlPath));
                         }
                     }
+                    else if (rawPath.Equals("/slot", StringComparison.OrdinalIgnoreCase) || rawPath.Equals("/x_SLOT.html", StringComparison.OrdinalIgnoreCase) || rawPath.Equals("/SLOT_Inventory_Requests.html", StringComparison.OrdinalIgnoreCase) || rawPath.Equals("/stockopoly-slot", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!string.IsNullOrEmpty(_slotHtmlPath) && File.Exists(_slotHtmlPath))
+                        {
+                            byte[] slotHtml = File.ReadAllBytes(_slotHtmlPath);
+                            WriteResponse(stream, 200, "text/html; charset=utf-8", slotHtml);
+                        }
+                        else
+                        {
+                            WriteJson(stream, 404, ErrorObj("SLOT HTML file not found: " + _slotHtmlPath));
+                        }
+                    }
+                    else if (rawPath.Equals("/portfolio", StringComparison.OrdinalIgnoreCase) || rawPath.Equals("/x_PORTFOLIO.html", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!string.IsNullOrEmpty(_portfolioHtmlPath) && File.Exists(_portfolioHtmlPath))
+                        {
+                            byte[] pHtml = File.ReadAllBytes(_portfolioHtmlPath);
+                            WriteResponse(stream, 200, "text/html; charset=utf-8", pHtml);
+                        }
+                        else
+                        {
+                            WriteJson(stream, 404, ErrorObj("PORTFOLIO HTML file not found: " + _portfolioHtmlPath));
+                        }
+                    }
                     else if (rawPath == "/health" || rawPath == "/health/live" || rawPath == "/health/ready")
                     {
                         var st = BuildStateEnvelope();
@@ -4200,7 +5834,7 @@ namespace HolonHubLive
                         {
                             { "status", "ok" },
                             { "liveRuntime", "HolonHubLive" },
-                            { "holonVersion", "2.4.0" },
+                            { "holonVersion", "2.5.0" },
                             { "service", "holonhub-live-engine" },
                             { "snowflakeRole", "analytical-export-only" },
                             { "virtualWarehousesAllowed", false },
@@ -4222,13 +5856,28 @@ namespace HolonHubLive
                         int qNeed;
                         if (!int.TryParse(GetQueryParam(queryString, "qty"), out qNeed)) qNeed = 10;
                         bool incVirt = string.Equals(GetQueryParam(queryString, "includeVirtual"), "true", StringComparison.OrdinalIgnoreCase);
+                        string vMode = GetQueryParam(queryString, "virtualFlowMode");
                         int mkStatus;
-                        var mkRes = GetUnifiedMarketplaceInventory(GetQueryParam(queryString, "targetDc"), GetQueryParam(queryString, "sku"), qNeed, incVirt, out mkStatus);
+                        var mkRes = GetUnifiedMarketplaceInventory(GetQueryParam(queryString, "targetDc"), GetQueryParam(queryString, "sku"), qNeed, incVirt, vMode, out mkStatus);
                         WriteJson(stream, mkStatus, mkRes);
                     }
                     else if (rawPath == "/api/v1/osq/logistics/nodal-map")
                     {
                         WriteJson(stream, 200, GetNodalLogisticsMap());
+                    }
+                    else if (rawPath == "/api/v1/osq/outbox")
+                    {
+                        int scVal; int? sc = int.TryParse(GetQueryParam(queryString, "sinceCursor"), out scVal) ? (int?)scVal : null;
+                        int limVal; if (!int.TryParse(GetQueryParam(queryString, "limit"), out limVal)) limVal = 200;
+                        WriteJson(stream, 200, GetOutbox(sc.HasValue ? sc.Value : 0, limVal));
+                    }
+                    else if (rawPath == "/api/v1/osq/pathways")
+                    {
+                        WriteJson(stream, 200, GetPathways());
+                    }
+                    else if (rawPath == "/api/v1/osq/directives")
+                    {
+                        WriteJson(stream, 200, GetDirectives(GetQueryParam(queryString, "status"), GetQueryParam(queryString, "ownerRole")));
                     }
                     else if (rawPath == "/api/v1/osq/state")
                     {
@@ -4261,6 +5910,14 @@ namespace HolonHubLive
                     {
                         string dom = GetQueryParam(queryString, "domain");
                         WriteJson(stream, 200, QueryAnalyticsReadonly(string.IsNullOrEmpty(dom) ? "summary" : dom));
+                    }
+                    else if (rawPath == "/api/v1/osq/internalized/parquet-manifest")
+                    {
+                        WriteJson(stream, 200, GetInternalizedParquetManifest());
+                    }
+                    else if (rawPath == "/api/v1/hubcore/portfolio/summary")
+                    {
+                        WriteJson(stream, 200, GetPortfolioSummary());
                     }
                     else if (rawPath == "/api/v1/mesh/advertise" || rawPath == "/api/v1/mesh/status")
                     {
@@ -4393,13 +6050,21 @@ namespace HolonHubLive
                         var res = MeshPeerWrite(body, out status);
                         WriteJson(stream, status, res);
                     }
-                    else if (rawPath == "/api/v1/osq/ifr/auto-po" || rawPath == "/api/v1/osq/ifr/cancel-reconcile" || rawPath == "/api/v1/osq/rfid/event" || rawPath == "/api/v1/osq/quipu/classify-note" || rawPath == "/api/v1/osq/stockopoly/slot-lookup" || rawPath == "/api/v1/osq/sap/signal")
+                    else if (rawPath == "/api/v1/osq/ifr/auto-po" || rawPath == "/api/v1/osq/ifr/cancel-reconcile" || rawPath == "/api/v1/osq/rfid/event" || rawPath == "/api/v1/osq/quipu/classify-note" || rawPath == "/api/v1/osq/stockopoly/slot-lookup" || rawPath == "/api/v1/osq/sap/signal" || rawPath == "/api/v1/osq/directives/feedback" || rawPath == "/api/v1/osq/spectrum/resolve" || rawPath == "/api/v1/osq/pcat/evaluate" || rawPath == "/api/v1/osq/sveedly/route" || rawPath == "/api/v1/osq/portfolio/hub-optimize" || rawPath == "/api/v1/osq/portfolio/plant-cutover" || rawPath == "/api/v1/osq/portfolio/execution-guard" || rawPath == "/api/v1/osq/portfolio/graph-attribution")
                     {
                         string mapped = rawPath == "/api/v1/osq/ifr/auto-po" ? "ifr.auto_po"
                             : (rawPath == "/api/v1/osq/ifr/cancel-reconcile" ? "order.cancel_reconcile"
                             : (rawPath == "/api/v1/osq/rfid/event" ? "rfid.event"
                             : (rawPath == "/api/v1/osq/quipu/classify-note" ? "quipu.classify_note"
-                            : (rawPath == "/api/v1/osq/stockopoly/slot-lookup" ? "stockopoly.slot_lookup" : "sap.signal"))));
+                            : (rawPath == "/api/v1/osq/stockopoly/slot-lookup" ? "stockopoly.slot_lookup"
+                            : (rawPath == "/api/v1/osq/sap/signal" ? "sap.signal"
+                            : (rawPath == "/api/v1/osq/spectrum/resolve" ? "spectrum.resolve"
+                            : (rawPath == "/api/v1/osq/pcat/evaluate" ? "pcat.velocity.evaluate"
+                            : (rawPath == "/api/v1/osq/sveedly/route" ? "sveedly.route.compute"
+                            : (rawPath == "/api/v1/osq/portfolio/hub-optimize" ? "portfolio.hub.optimize"
+                            : (rawPath == "/api/v1/osq/portfolio/plant-cutover" ? "portfolio.plant_id.evaluate"
+                            : (rawPath == "/api/v1/osq/portfolio/execution-guard" ? "portfolio.execution.guard"
+                            : (rawPath == "/api/v1/osq/portfolio/graph-attribution" ? "portfolio.graph.attribute" : "directive.feedback"))))))))))));
                         var wrap = new Dictionary<string, object>
                         {
                             { "action", mapped },
@@ -4476,7 +6141,9 @@ Add-Type -TypeDefinition $CSharpSource -ReferencedAssemblies 'System.Web.Extensi
 Write-Host "[LIVE] HolonHubLive Network Engine + CRM listening on http://${HostIp}:${Port}" -ForegroundColor Green
 Write-Host "  OSQ UI         : $HtmlPath" -ForegroundColor DarkGray
 Write-Host "  CRM UI (/crm)  : $CrmHtmlPath" -ForegroundColor DarkGray
+Write-Host "  SLOT UI (/slot): $SlotHtmlPath" -ForegroundColor DarkGray
+Write-Host "  PORTFOLIO UI   : $PortfolioHtmlPath" -ForegroundColor DarkGray
 Write-Host "  Relational Tier: $RelationalPath" -ForegroundColor DarkGray
 Write-Host "  Shared Temp    : $TempPath" -ForegroundColor DarkGray
-$srv = New-Object HolonHubLive.Server($HostIp, $Port, $HtmlPath, $CrmHtmlPath, $RelationalPath, $MirrorRelationalPath, $TempPath)
+$srv = New-Object HolonHubLive.Server($HostIp, $Port, $HtmlPath, $CrmHtmlPath, $SlotHtmlPath, $PortfolioHtmlPath, $RelationalPath, $MirrorRelationalPath, $TempPath)
 $srv.Run()

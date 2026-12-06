@@ -2635,22 +2635,33 @@ function renderHeuristicsTab() {
     }
     const dm = R.deepMapFlexLogicDomain || {
       domain: 'flex_logic_kitting',
+      version: '2.5.0',
       sites: ['TX03', 'TX77 (verify TX07)', 'NJ22', 'GA02'],
-      systems: ['SAP', 'SupplyWorks', 'OSQ', 'RPA'],
-      boundedContexts: ['order_entry', 'inventory_validation', 'kit_consolidation', 'flex_decisioning', 'zstock_governance', 'shipment_coordination', 'customer_notification'],
-      entities: ['Plant', 'Order', 'Quote', 'Kit', 'ParentSKU', 'ComponentSKU', 'InventoryPosition', 'ATPResult', 'CO09Position', 'ZSTOCKReport', 'FlexDecision', 'PeelEvent', 'CrossShipEvent', 'ShipmentEvent', 'NotificationEvent', 'ExceptionCase'],
-      holons: ['inventory-availability', 'kit-eligibility', 'flex-decision', 'consolidation', 'zstock-protection', 'shipment-coordination', 'customer-notification', 'exception-management']
+      systems: ['SAP (Direct API + Bounded Signals)', 'SupplyWorks', 'HolonHubLive (x_OSQ v2.5.0)', 'HubCore (:8000 Relay)', 'Stockopoly (:8181 ENU)', 'QUIPU', 'Rust RFID', 'M365 Teams', 'RPA'],
+      boundedContexts: ['quote_management', 'order_entry', 'kit_configuration', 'inventory_validation', 'kit_eligibility', 'flex_decisioning', 'consolidation', 'shipment_coordination', 'customer_notification', 'exception_management', 'pathway_bifurcation', 'return_quarantine_governance'],
+      entities: ['Plant', 'Quote', 'SalesOrder', 'FloorPlan', 'Kit', 'ParentSKU', 'ComponentSKU', 'UnitAllocation', 'AvailabilityCheck', 'InventoryPosition', 'ATPResult', 'CO09Result', 'ZStockResult', 'FlexDecision', 'PeelEvent', 'CrossShipEvent', 'ConsolidationEvent', 'ShipmentEvent', 'NotificationEvent', 'ExceptionCase', 'SpatialAnchor', 'RfidTransitLeg', 'OutboxRelayEvent', 'PathwayClassification', 'ReturnQuarantineCase'],
+      holons: ['quote_conversion', 'kit_configuration', 'inventory_availability', 'kit_eligibility', 'flex_decision', 'consolidation', 'delivery_commitment', 'inventory_monitoring', 'outbound_validation', 'shipment_coordination', 'customer_notification', 'pathway_bifurcation', 'efferent_directives', 'return_quarantine_governance']
     };
     const dmEvs = (ev && ev.deepMapEvents) ? ev.deepMapEvents : [];
+    const pwSum = R.pathwaySummary || {};
+    const pwCounts = pwSum.counts || {};
+    const dmSitesText = (dm.sites || []).map(s => typeof s === 'string' ? s : (s.code || s.name || '')).join(', ');
+    const dmHolonsText = (dm.holons || []).map(x => typeof x === 'string' ? x : (x.id || '')).join(', ');
     const dmBox = document.createElement('pre');
     dmBox.className = 'code-box';
     dmBox.textContent =
-      'DeepMap Domain: ' + dm.domain + ' | Sites: ' + (dm.sites || []).join(', ') + ' | Systems: ' + (dm.systems || []).join(' -> ') + '\n' +
+      'DeepMap Domain: ' + dm.domain + ' (v' + (dm.version || '2.5.0') + ') | Sites: ' + dmSitesText + ' | Systems: ' + (dm.systems || []).join(' -> ') + '\n' +
       'Bounded Contexts (' + (dm.boundedContexts || []).length + '): ' + (dm.boundedContexts || []).join(', ') + '\n' +
       'DeepMap Entities (' + (dm.entities || []).length + '): ' + (dm.entities || []).join(', ') + '\n' +
-      'OSQ Holons (' + (dm.holons || []).length + '): ' + (dm.holons || []).join(', ') + '\n' +
+      'OSQ & Return Holons (' + (dm.holons || []).length + '): ' + dmHolonsText + '\n' +
+      'Cyber-Physical Pathways: ReturnChain=' + (pwSum.returnChainOwner || 'return-quarantine-governance') +
+      ' | Systemic=' + (pwCounts.systemic ?? (pwSum.systemic || []).length) +
+      ' | OpenDirectives=' + (pwCounts.openOperational ?? (R.bodyDirectives || []).filter(d => d.status !== 'closed').length) +
+      ' | ImmediateCards(>=0.85)=' + (pwCounts.immediateM365Cards ?? 0) +
+      ' | ShiftDigest(0.65..0.85)=' + (pwCounts.shiftDigestItems ?? 0) +
+      ' | ClosedReuptake=' + (pwCounts.closedOperational ?? 0) + '\n' +
       'Live Routed Events (' + dmEvs.length + '): ' + (dmEvs.map(e => e.eventType + '->' + e.targetQueue + '[' + e.sku + ']').join(' | ') || 'All lines clean');
-    const hdr = h('h3', 'DeepMap flex_logic_kitting Domain, 11 OSQ Holons & SupplyWorks Discovery Targets');
+    const hdr = h('h3', 'DeepMap flex_logic_kitting & Cyber-Physical Pathway Domain (14 Holons, 7th Chain Return & SupplyWorks Discovery)');
     dmPanel.replaceChildren(hdr, dmBox);
 
     let txPanel = $('h-tx03-tx77-panel');

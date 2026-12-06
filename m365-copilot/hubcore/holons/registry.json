@@ -3,12 +3,12 @@
     "kernel":  "x_hubcore",
     "appId":  "c7c0daa1-defc-4be8-b966-ac523ca36b0e",
     "description":  "Holons registered with Holon Hub. Maintained by Register-HolonHub.ps1 registration scripts; one entry per holon_id.",
-    "updatedAtUtc":  "2026-11-25T03:43:11.9396638Z",
+    "updatedAtUtc":  "2026-12-04T15:37:06.8369344Z",
     "holons":  [
                    {
                        "holon_id":  "x_deepmap",
                        "name":  "DeepMap - Agent 365 Identity \u0026 Provisioning Holon",
-                       "version":  "1.1.0",
+                       "version":  "1.3.0",
                        "capabilities":  [
                                             "agent365.identity-lifecycle"
                                         ],
@@ -65,20 +65,83 @@
                                       "consumes":  [
                                                        "manifest.changed",
                                                        "dataset.updated",
-                                                       "model.updated"
+                                                       "model.updated",
+                                                       "osq.pathway.classified",
+                                                       "osq.directive.emitted",
+                                                       "osq.directive.autoclosed",
+                                                       "osq.m365.escalation_queued",
+                                                       "osq.return.quarantine_disposition",
+                                                       "osq.rfid.transit_updated"
                                                    ]
                                   },
                        "dependencies":  [
                                             "x_hubcore"
                                         ],
-                       "contentSha256":  "f79dd04f4ae0b60c7da2376ba769587115b1b40e2dec7e272f224a230f324e4f",
-                       "packageVersion":  "1.0.18",
-                       "registeredAtUtc":  "2026-11-23T20:40:53.2534294Z"
+                       "contentSha256":  "e5af99d52389866f3396fd30200bfc5eba5616ad4dbacde8a92b6fd81f766001",
+                       "packageVersion":  "1.0.26",
+                       "registeredAtUtc":  "2026-12-02T23:39:33.7004875Z"
+                   },
+                   {
+                       "holon_id":  "x_sc_portfolio",
+                       "name":  "x_SC_Portfolio - FY26/FY27 Supply Chain Portfolio, Hub Optimization \u0026 4-Wall Execution Holon",
+                       "version":  "1.1.0",
+                       "capabilities":  [
+                                            "scp.portfolio-governance",
+                                            "scp.hub-optimization",
+                                            "scp.plant-id-cutover",
+                                            "scp.uhi-cube-relief",
+                                            "scp.four-wall-execution",
+                                            "scp.revrec-hu-flo",
+                                            "scp.graph-attribution"
+                                        ],
+                       "operations":  [
+                                          "portfolio-evaluate",
+                                          "hub-optimize",
+                                          "plant-cutover-score",
+                                          "uhi-cube-walk",
+                                          "four-wall-guard",
+                                          "revrec-flo-reconcile",
+                                          "graph-attribute"
+                                      ],
+                       "agentSkillFolder":  "skills/x-sc-portfolio",
+                       "manifestPath":  "m365-copilot/sc-portfolio/holon.json",
+                       "entrypoint":  "holon/x_sc_portfolio.py",
+                       "events":  {
+                                      "publishes":  [
+                                                        "scp.portfolio.evaluated",
+                                                        "scp.hub.lane_consolidated",
+                                                        "scp.spoke.promoted",
+                                                        "scp.plant_id.kbd_scored",
+                                                        "scp.uhi.cube_relieved",
+                                                        "scp.four_wall.session_recovered",
+                                                        "scp.sto.fill_or_kill",
+                                                        "scp.revrec.hu_reconciled",
+                                                        "scp.flo.departure_cleared",
+                                                        "scp.graph.attributed",
+                                                        "scp.capability.synthesized"
+                                                    ],
+                                      "consumes":  [
+                                                       "osq.pipeline.completed",
+                                                       "osq.txk7_dakit.routed",
+                                                       "stockopoly.slot.dc_assigned",
+                                                       "rfid.tag.scanned"
+                                                   ]
+                                  },
+                       "dependencies":  [
+                                            "x_hubcore",
+                                            "x_osq",
+                                            "x_deepmap",
+                                            "quipu-observer",
+                                            "stockopoly"
+                                        ],
+                       "contentSha256":  "e5b26b2b31bf46cacdcb76c8079eaed8fefb8c9e9732cdd672f1df946c0eb11d",
+                       "packageVersion":  "1.0.37",
+                       "registeredAtUtc":  "2026-12-04T15:37:02.4897697Z"
                    },
                    {
                        "holon_id":  "x_osq",
                        "name":  "x_OSQ - HolonHubLive Order, Sales, Quote \u0026 Intelligent Forecast Governance Holon",
-                       "version":  "2.4.0",
+                       "version":  "2.6.0",
                        "capabilities":  [
                                             "osq.forecast-intake",
                                             "osq.forecast-cleansing",
@@ -93,7 +156,10 @@
                                             "rfid.transit-feedback",
                                             "quipu.note-classify",
                                             "stockopoly.slot-bridge",
-                                            "sap.signal-bridge"
+                                            "sap.signal-bridge",
+                                            "pathway.bifurcation",
+                                            "efferent.directives",
+                                            "return.quarantine-governance"
                                         ],
                        "operations":  [
                                           "intake-normalize",
@@ -110,7 +176,13 @@
                                           "rfid-telemetry",
                                           "classify-note",
                                           "slot-lookup",
-                                          "dispatch-sap-signal"
+                                          "assign-campus-slot",
+                                          "reconcile-slot-shadow-ledger",
+                                          "dispatch-campus-shuttle",
+                                          "dispatch-sap-signal",
+                                          "classify-pathways",
+                                          "route-directives",
+                                          "disposition-return-quarantine"
                                       ],
                        "agentSkillFolder":  "skills/x-osq",
                        "manifestPath":  "m365-copilot/osq/holon.json",
@@ -137,7 +209,21 @@
                                                         "osq.receiving.quarantine_flagged",
                                                         "osq.rfid.transit_updated",
                                                         "osq.sap.signal_dispatched",
-                                                        "osq.pipeline.completed"
+                                                        "osq.pathway.classified",
+                                                        "osq.directive.emitted",
+                                                        "osq.directive.autoclosed",
+                                                        "osq.m365.escalation_queued",
+                                                        "osq.return.quarantine_disposition",
+                                                        "osq.txk7_dakit.routed",
+                                                        "osq.dc_first_pick.evaluated",
+                                                        "osq.shadow_pick.confirmed",
+                                                        "osq.gap15_overpick.blocked",
+                                                        "osq.pipeline.completed",
+                                                        "stockopoly.slot.dc_assigned",
+                                                        "stockopoly.slot.pick_confirmed",
+                                                        "stockopoly.slot.shortage_flagged",
+                                                        "stockopoly.slot.shuttle_dispatched",
+                                                        "stockopoly.slot.shadow_reconciled"
                                                     ],
                                       "consumes":  [
                                                        "cpq.quote.accepted",
@@ -145,7 +231,8 @@
                                                        "sap.order.booked",
                                                        "sap.pick.completed",
                                                        "quipu.calibration.updated",
-                                                       "rfid.tag.scanned"
+                                                       "rfid.tag.scanned",
+                                                       "stockopoly.slot.spatial_verified"
                                                    ]
                                   },
                        "dependencies":  [
@@ -154,9 +241,9 @@
                                             "gard-marketplace",
                                             "stockopoly"
                                         ],
-                       "contentSha256":  "ca4c77244b1a331e52117df91c2e24cf1b1b34dd7a126ea9759a665d96b3cae6",
-                       "packageVersion":  "1.0.22",
-                       "registeredAtUtc":  "2026-11-25T03:43:11.9396638Z"
+                       "contentSha256":  "dd6c28b1cf4957520655ed886259b488997a05b622465601f1d43f6968f0a15d",
+                       "packageVersion":  "1.0.38",
+                       "registeredAtUtc":  "2026-12-04T15:37:06.8369344Z"
                    }
                ]
 }

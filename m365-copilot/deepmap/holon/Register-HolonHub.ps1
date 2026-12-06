@@ -131,13 +131,22 @@ $titles = $starters | ForEach-Object { $_.title }
 $da.conversation_starters = @(@($da.conversation_starters | Where-Object { $titles -notcontains $_.title }) + $starters)
 
 $begin = '## Registered Holons'
-$block = @"
-$begin
-- x_deepmap v$($holon.holon.version) (skill: $skillLeaf) - capability agent365.identity-lifecycle across $($holon.stages.Count) stages: locate, retrieve, audit, gate, sanitize placeholders, classify and seal vault bindings, synthetic test fixtures, simulate, and approval-gated provisioning of Agent 365 / Work IQ / Entra / OAuth connection / MCP objects. Route any request about these objects, DeepWork placeholders, or OAuth vault bindings to the $skillLeaf skill. Never invent IDs or read credential values; pres-/surr-/sim-/synthetic values are never tenant objects; sealed bindings stay out of chat, email, and SharePoint/OneDrive; every tenant mutation needs explicit approval.
-"@
+$deepmapLine = "- x_deepmap v$($holon.holon.version) (skill: $skillLeaf) - capability agent365.identity-lifecycle across $($holon.stages.Count) stages: locate, retrieve, audit, gate, sanitize placeholders, classify and seal vault bindings, synthetic test fixtures, simulate, and approval-gated provisioning of Agent 365 / Work IQ / Entra / OAuth connection / MCP objects. Route any request about these objects, DeepWork placeholders, or OAuth vault bindings to the $skillLeaf skill. Never invent IDs or read credential values; pres-/surr-/sim-/synthetic values are never tenant objects; sealed bindings stay out of chat, email, and SharePoint/OneDrive; every tenant mutation needs explicit approval."
 $instr = [string]$da.instructions
 $idx = $instr.IndexOf("`n$begin")
-if ($idx -ge 0) { $instr = $instr.Substring(0, $idx) }
+$existingOthers = @()
+if ($idx -ge 0) {
+    $existingBlock = $instr.Substring($idx)
+    foreach ($l in ($existingBlock -split "`n")) {
+        $trimmed = $l.Trim()
+        if ($trimmed.StartsWith('- x_') -and -not $trimmed.StartsWith('- x_deepmap ')) {
+            $existingOthers += $trimmed
+        }
+    }
+    $instr = $instr.Substring(0, $idx)
+}
+$allHolonLines = @($deepmapLine) + @($existingOthers)
+$block = "$begin`n" + ($allHolonLines -join "`n")
 $da.instructions = $instr.TrimEnd() + "`n`n" + $block.Trim()
 Assert ($da.instructions.Length -le $InstructionLimit) "instructions length $($da.instructions.Length) exceeds $InstructionLimit"
 Write-Json $daPath $da

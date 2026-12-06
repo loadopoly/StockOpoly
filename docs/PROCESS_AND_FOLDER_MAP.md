@@ -242,3 +242,26 @@ flowchart TD
 | 8 | `teams/hds-sales-seps` | `_layouts/15/Doc.aspx` (Doc-ID Library) | `Analyst Lead Handoff Artifacts` (`...GANGZ`) | `Supply Chain - Art Hernandez.pptx` |
 | 9 | `hdsupplyinc-my/personal/nicole_wilson_hdsupply_com` | `_layouts/15/Doc.aspx` (Personal OneDrive) | `Analyst Lead Handoff Artifacts` (`...GANGZ`) | `Supply Chain HR Org Charts_December2026.pptx` |
 | 10 | `teams/hds-infosec-sapsec` | `_layouts/15/Doc.aspx` (Doc-ID Library) | `ERP` (`...SUSNAN`) | `Action Items of S4 Role Optimization.docx`, `Integrating SailPoint with SAP GRC.docx`, `TMS system integration with GRC.docx`, `Design document SCM.xlsx`, `SAP_Roles_Optimization_Project_Plan_ECC_S4_MDG_FIORI_EWM_Dated_2026-03-16_to_2026-07-31.xlsx` |
+
+---
+
+## Domain Expansion: `flex_logic_kitting` (James Miller Current-State SOP + Jeff McGraw Discovery Targets)
+
+- **Domain:** `flex_logic_kitting` bridging `src_systems` (`sap`, `supplyworks`, `warehouse`, `customer_facing`) and `processes` (`order_entry`, `availability_check`, `flex_logic`, `consolidation`, `shipment_coordination`, `notification`) across **12 bounded contexts**, **25 entities**, and **14 OSQ / Return holons**.
+- **Operational Sites & Systems:** `TX03`, `TX77 (verify whether TX07)`, `NJ22`, `GA02`; `SAP (Direct API + Bounded Signals)`, `SupplyWorks`, `HolonHubLive (:8900)`, `HubCore (:8000)`, `Stockopoly (:8181)`, `QUIPU`, `Rust RFID`, `M365 Teams`, `RPA`.
+- **9-Step Current-State Kitting SOP (James Miller Slide):** Quote -> Floorplan Conversion -> Parent Qty Validation -> Build Order & `ATP+CO09+ZSTOCK` Availability -> Handle Backordered Kits -> Delivery Setup -> Save/Reopen Unit # -> Daily `ZSTOCK` Review (**Golden Rule:** *Do NOT change future kits solely because stock looks short today*; automated as `WAIT_FOR_SUPPLY_PRESERVE_KIT`) -> Outbound Print Validation.
+
+---
+
+## Release v2.4.0 (`HolonHubLive` & TX03/TX77 Kitting Physical Fulfillment Architecture)
+
+- **Runtime Rename & `HubCore.zip` (`v1.0.22`):** Renamed legacy live runtime (`OsqLiveNetwork`) -> `HolonHubLive` (`Start-HolonHubLive.ps1`, `holonhub_live_temp.json`, `x_holonhub_live_v2`, `CON-HOLONHUB-LIVE-8900`).
+- **TX03/TX77 Architectural Solutions:** Direct SAP API time-phased QOH (Snowflake `analytical-export-only`), Unified Physical Inventory Marketplace prohibiting virtual warehouses (`400`) + Weighted Greedy Dijkstra, tokenized split-location quotes, `2σ@10d`/`3σ@6d` expedite guardrails + 5-day CSR alerts + CTO scoring, IFR Auto-PO & Cancel-to-PO-Reduction Receiving Quarantine, Modular BOM flattening, Same-Day Duplicate STO `409` guard, in-app credit-hold RDD adjustment, `rust-rfid-open-tracker/v1` (`IS-*`/`CS-*` nodal SVG map), QUIPU note classification, Stockopoly bin coordinate bridge, and bounded SAP signals (`RAW_INVENTORY_ADJUST` blocked `403`).
+
+---
+
+## 5. Dual-Speed Cyber-Physical Nervous System (`v0.30.0` / `x_OSQ v2.5.0` / `x_DeepMap v1.3.0`)
+
+- **Afferent Physical & Spatial Ingress:** `services/hubcore/annealing.py` (`quipuSource: "stockopoly"`, `IntakeForwarder.enqueue_distilled_telemetry()`), `services/hubcore/spatial.py` (`SpatialBridge.anchor_stockopoly_slot()` on `ENU_METER_WORLD_V1`), and `geospatial_relation.py` (`register_stockopoly_slot_anchor()`).
+- **7th Chain (`Return`) & Hybrid Outbox Relay:** `return-quarantine-governance` registered in `hub_modules.json`; `services/hubcore/bus.py` (`outbox_relay_cursor.json`, `pull_from_owner()`, `relay_outbox_events()`) pulls `/api/v1/osq/outbox?sinceCursor=` and receives non-blocking `HUBCORE_RELAY_URL` pushes via `POST /api/v1/bus/relay`; analytical exports run via `export_watermarked_parquet()` / `POST /api/v1/dataplane/watermark`.
+- **Pathway Bifurcation, M365 Escalation & Closed-Loop Reuptake:** `CyberPhysicalPathwayRouter` routes events across `REFLEXIVE_FAST_PATH`, `GOVERNED_OWNER_PATH`, `ANALYTICAL_EXPORT_PATH`, and `M365_ESCALATION_PATH` (`IMMEDIATE_CARD` `>= 0.85`, `SHIFT_DIGEST` `0.65..0.85`, `LOG_ONLY` `< 0.65`). Physical scans (`RECEIPT_SCAN`, `PICK_COMPLETE_KNOCKOFF`) auto-close open directives as `CLOSED_PHYSICAL_CONFIRMED` and fire `record_holon_reuptake_pulse()`.

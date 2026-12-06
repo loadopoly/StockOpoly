@@ -260,3 +260,57 @@ flowchart TD
 - **Runtime Rename & `HubCore.zip` (`v1.0.22`):** Renamed legacy live runtime (`OsqLiveNetwork`) -> `HolonHubLive` (`Start-HolonHubLive.ps1`, `holonhub_live_temp.json`, `x_holonhub_live_v2`, `CON-HOLONHUB-LIVE-8900`); validated `x_osq` `v2.4.0` (24 files, 7 stages, `declarativeAgent_0.json` `6743/8000` chars) into `HubCore.zip` `v1.0.22`.
 - **TX03/TX77 Architectural Solutions:** Direct SAP API time-phased QOH (Snowflake `analytical-export-only`), Unified Physical Inventory Marketplace prohibiting virtual warehouses (`400`) + Weighted Greedy Dijkstra, tokenized split-location quotes + consolidation differential, `2σ@10d`/`3σ@6d` expedite guardrails + 5-day CSR alerts + CTO scoring, IFR Auto-PO & Cancel-to-PO-Reduction Receiving Quarantine, Modular BOM flattening, Same-Day Duplicate STO `409` guard, in-app credit-hold RDD adjustment, `rust-rfid-open-tracker/v1` (`IS-*`/`CS-*` nodal SVG map, EMA edge calibration, shipment chat channels, printable Kanban), QUIPU handwritten note classification, Stockopoly bin coordinate bridge, and bounded SAP signals (`RAW_INVENTORY_ADJUST` blocked `403`).
 - **Child Clone & Docs:** Verified `HDS-CPQ-OSQ-Suite-v2.2.0` (22/22 `Verify-Suite.ps1` checks + live `HolonHubLive :8915` probes + `0` leak-gate hits) and updated `APP_RECREATION.md` (§15.1–§15.2) with the full cross-system interaction topology.
+
+---
+
+## 5. Dual-Speed Cyber-Physical Nervous System & 4-Tier Data Plane (`v0.30.0` / `x_OSQ v2.5.0` / `x_DeepMap v1.3.0`)
+
+```mermaid
+flowchart LR
+    subgraph Physical["Afferent Physical Floor"]
+        RFID["Rust RFID Open Tracker\nIS-* / CS-* Scans"]
+        STKP["Stockopoly (:8181)\nENU_METER_WORLD_V1 Anchors"]
+        NOTE["QUIPU Handwritten\nDock / Door Notes"]
+        SAPQ["SAP Direct API\nQOH [T+0..T+14]"]
+    end
+
+    subgraph FastPath["1. Reflexive Fast Path (<50ms)"]
+        EMA["Dijkstra EMA Recalibration\nalpha = 0.25"]
+        AC["Physical-Scan Auto-Closure\nRECEIPT_SCAN / PICK_COMPLETE_KNOCKOFF"]
+        REUP["IntakeForwarder.enqueue_distilled_telemetry\n+ record_holon_reuptake_pulse"]
+    end
+
+    subgraph OwnerPlane["2. Governed Owner & 7th Chain (:8900)"]
+        OUTBOX["HolonHubLive Single-Writer Store\nosq_durable_outbox + fencingToken"]
+        RET["7th Chain: return\nreturn-quarantine-governance\nPO_REDUCTION_REQUIRED / Vendor Return"]
+    end
+
+    subgraph HubCoreRelay["3. Hybrid Outbox-to-HubCore Relay (:8000)"]
+        RELAY["Async Push (HUBCORE_RELAY_URL -> /api/v1/bus/relay)\n+ Cursor Pull (outbox_relay_cursor.json)"]
+        DP["Tier-3 Watermarked Parquet / DuckDB\n/api/v1/dataplane/watermark (V10-DAT-003)"]
+    end
+
+    subgraph Efferent["4. Efferent M365 Escalation (CyberPhysicalPathwayRouter)"]
+        IMM["IMMEDIATE_CARD (priority >= 0.85)\n3-sigma@6d surge / Receiving Quarantine"]
+        SHF["SHIFT_DIGEST (0.65 <= p < 0.85)\n2-sigma@10d / Bin Drift / QUIPU Note"]
+        LOG["LOG_ONLY (< 0.65)\nAudit Only — Zero Noise"]
+        FB["Operator Feedback\n/api/v1/osq/directives/feedback"]
+    end
+
+    RFID & STKP & NOTE & SAPQ --> FastPath
+    FastPath --> OwnerPlane
+    OwnerPlane --> HubCoreRelay
+    OwnerPlane --> Efferent
+    AC -.->|"CLOSED_PHYSICAL_CONFIRMED"| Efferent
+    FB -->|"Manual Ack / Closure"| OwnerPlane
+```
+
+- **DeepMap Cyber-Physical Domain Expansion (`flex_logic_kitting` v2.5.0):**
+  - Expanded from `10 -> 12` **Bounded Contexts** (adding `pathway_bifurcation` and `return_quarantine_governance`), `19 -> 25` **Entities** (adding `SpatialAnchor`, `RfidTransitLeg`, `OutboxRelayEvent`, `PathwayClassification`, `EfferentDirective`, `ReturnQuarantineCase`), and `11 -> 14` **Holons** (adding `pathway-bifurcation`, `efferent-directives`, `return-quarantine-governance`).
+  - **HubCore Air-Lock & Relay Surface (`v0.30.0`):** Governed routes enforced in `services/hubcore/authz.py` via scoped JWT policy (`GET /api/v1/bus/status`, `GET /api/v1/directives`, `POST /api/v1/bus/relay`, `POST /api/v1/directives/feedback`, `POST /api/v1/dataplane/watermark`), paired with `GET /api/v1/osq/{outbox,pathways,directives}` and `POST /api/v1/osq/directives/feedback` on `HolonHubLive` (`:8900`).
+  - **Packaging & M365 Registration (`x_deepmap v1.3.0` + `x_osq v2.5.0`):** Synchronized `DEEPWORK_COMPLETED_MAP.md`, `PROCESS_AND_FOLDER_MAP.md`, `x_deepmap`, `x_osq`, `m365_copilot_deepmap_mcp.ps1`, `osq_relational_seed.json`, `x_OSQ.html`, and `x_CRM.html` into `HubCore.zip` (`v1.0.24+`).
+
+- **Dec 2 Dallas On-Site Discovery, `TXK7`/`DA KIT` Bridge & Snowflake 1,841-SKU Proof (`v2.6.0`):**
+  - **DeepMap Domain (`flex_logic_kitting` v2.6.0):** Expanded to `14` **Bounded Contexts**, `30` **Entities** (`ShippingPointTXK7`, `RouteDAKIT`, `ChildBinAllocation`, `ShadowLedgerEntry`, `CustomBlindMarriageBucket`), and `16` **Holons** (`dc_first_pick_priority`, `shadow_pick_ledger_governance`), incorporating code-discovery items `CD-14..CD-16`.
+  - **Segment 3 Pivot & Operational Scorecard:** Replaced unapproved Virtual Kitting Locations (`NO DIRECTED ACTION`) with systemic SAP QA routing (`Shipping Point = TXK7`, `Route = DA KIT`, `4d` kit lead time, up to `2` split deliveries `TX3K+TXK7`, `TAKTC` reservation hook). Verified `TX77` scorecard (`99.84%` YTD Bin Accuracy `GREEN`, `94.8%` In Stock `YELLOW`, `96.05%` L.P.H. `GREEN`, `0.00` TRC/LTI, `83.0%` NPS) + `14:30 CST` milk-run cutoff & `01:00 CST` SAP flush.
+  - **Snowflake 1,841-SKU Audit & Floor Guards (`GAP-05`/`GAP-15`/`x_DC_Pick_Priority`):** Documented `98.11%` MRO vs `1.89%` Kit (`~52:1`) demand and paired 317-SKU natural-experiment drops (`-3.67 pts` Line In-Full, `-17.84 pts` Line OTIF, `$3.61M` TX03 cascade, `880` High/Crit risk SKUs); wired `campus.pick_priority.evaluate` (`TX03` `0-9` First-Pick before `TX77` `A-Z`, excluding `851/916/920/923/999/500-502`), `campus.shadow_pick.confirm` (HTTP `400` on missing UOM or overpick), and Custom Blinds `CB-01..06` / `LL01` red-lines across all runtimes, SPAs, and `HDS-CPQ-OSQ-Suite-v2.2.0`.

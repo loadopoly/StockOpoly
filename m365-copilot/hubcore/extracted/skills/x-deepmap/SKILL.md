@@ -5,7 +5,7 @@ description: x_DeepMap Holon - one end-to-end capability for the DeepWork Agent 
 # x_DeepMap - Agent 365 Identity & Provisioning Holon
 
 ## What this Holon is
-`x_deepmap` (v1.2.0, manifest [holon.json](holon.json)) is a HubCore Holon exposing one capability,
+`x_deepmap` (v1.3.0, manifest [holon.json](holon.json)) is a HubCore Holon exposing one capability,
 **`agent365.identity-lifecycle`**: take DeepWork's Agent 365 object graph from *placeholder* to
 *evidence-verified* without fabricating an ID, touching a credential value, or mutating a tenant
 without explicit approval. It coalesces fourteen stage skills across five planes, supported by a
@@ -244,7 +244,7 @@ simulate         --map MAP.md --out OUT               # 12
   `binding.bundle.sealed`, `binding.bundle.blocked`, `fixture.synthetic.generated`, `credential.anchors.extracted`,
   `credential.anchors.vaulted`, `credential.anchor.sealed`, `credential.quarantine.required`,
   `provisioning.plan.created`, `provisioning.approval.requested`, `simulation.completed`, `holon.run.completed`
-- **Events consumed:** `manifest.changed` (re-run inventory + sanitize), `dataset.updated`, `model.updated`
+- **Events consumed:** `manifest.changed` (re-run inventory + sanitize), `dataset.updated`, `model.updated`, `osq.pathway.classified`, `osq.directive.emitted`, `osq.directive.autoclosed`, `osq.m365.escalation_queued`, `osq.return.quarantine_disposition`, `osq.rfid.transit_updated`
 
 ## Output (every invocation)
 1. Fill-in block with **verified and resolved values**, using stage 0's field names (`AGENT365_ENVIRONMENT_ID`,
@@ -258,14 +258,16 @@ simulate         --map MAP.md --out OUT               # 12
 
 ---
 
-## Domain Expansion: `flex_logic_kitting` (SupplyWorks -> SAP -> OSQ -> RPA)
+## Domain Expansion: `flex_logic_kitting` (SupplyWorks -> SAP -> HolonHubLive v2.6.0 -> HubCore -> RPA)
 
-- **Bounded Contexts (10):** `order_entry`, `inventory_validation`, `availability_execution`, `kit_consolidation`, `flex_decisioning`, `peel_orchestration`, `unit_tracking`, `zstock_governance`, `shipment_coordination`, `customer_notification`
-- **DC Sites:** `TX03`, `TX77 (verify TX07)`, `NJ22`, `GA02` (plus 9-hub spoke network `IL30`, `CA20`, `FL14`, `WA09`, `AZ17`, `CO11`)
-- **Systems:** `SAP` -> `SupplyWorks` -> `OSQ` -> `RPA`
-- **DeepMap Entities (19):** `Plant`, `Order`, `Quote`, `FloorPlan`, `Kit`, `ParentSKU`, `ComponentSKU`, `UnitAllocation`, `InventoryPosition`, `ATPResult`, `CO09Position`, `ZSTOCKReport`, `AvailabilityCheck`, `FlexDecision`, `PeelEvent`, `CrossShipEvent`, `ShipmentEvent`, `NotificationEvent`, `ExceptionCase`
-- **OSQ Holon Candidates (11):** `order-intake-floorplan`, `inventory-availability` (`ATP`+`CO09`+`ZSTOCK`), `kit-eligibility`, `flex-decision`, `consolidation`, `peel-and-crossship`, `unit-allocation`, `zstock-protection`, `shipment-coordination`, `customer-notification`, `exception-management` (`RPAQueue`)
-- **Current-State 9-Step DC Kitting Slide SOP (James Miller):**
+- **Bounded Contexts (14):** `order_entry`, `inventory_validation`, `availability_execution`, `kit_consolidation`, `flex_decisioning`, `peel_orchestration`, `unit_tracking`, `zstock_governance`, `shipment_coordination`, `customer_notification`, `pathway_bifurcation`, `return_quarantine_governance`, `dc_first_pick_governance`, `custom_blinds_marriage_staging`
+- **DC Sites:** `TX03 (Flower Mound WM DA1)`, `TX77 (Mountain Creek F00/R00/S00)`, `TXK7 (Systemic Kit Shipping Point / DA KIT)`, `NJ22`, `GA02 -> GA07`, `IL30 -> IL31`, `CA20 -> CA25` (plus `FL14`, `WA09`, `AZ17`, `CO11`)
+- **Systems:** `SAP (Direct API + TXK7/DA KIT + Bounded Signals)` -> `SupplyWorks` -> `HolonHubLive (:8900 / x_OSQ v2.6.0)` <-> `FM/MC Hub (:8910)` <-> `HubCore (:8000 Air-Lock & Hybrid Outbox Relay)` <-> `Stockopoly (:8181)` / `QUIPU` / `Rust RFID` / `M365 Teams` / `Snowflake (1,841-SKU Analytical Export Only)` / `RPA`
+- **DeepMap Entities (30):** `Plant`, `Order`, `Quote`, `FloorPlan`, `Kit`, `ParentSKU`, `ComponentSKU`, `UnitAllocation`, `InventoryPosition`, `ATPResult`, `CO09Position`, `ZSTOCKReport`, `AvailabilityCheck`, `FlexDecision`, `PeelEvent`, `CrossShipEvent`, `ShipmentEvent`, `NotificationEvent`, `ExceptionCase`, `SpatialAnchor`, `RfidTransitLeg`, `OutboxRelayEvent`, `PathwayClassification`, `EfferentDirective`, `ReturnQuarantineCase`, `ShippingPointTXK7`, `RouteDAKIT`, `ChildBinAllocation`, `ShadowLedgerEntry`, `CustomBlindMarriageBucket`
+- **OSQ / Return / Campus Holon Candidates (16):** `order-intake-floorplan`, `inventory-availability`, `kit-eligibility`, `flex-decision`, `consolidation`, `peel-and-crossship`, `unit-allocation`, `zstock-protection`, `shipment-coordination`, `customer-notification`, `exception-management`, `pathway-bifurcation`, `efferent-directives`, `return-quarantine-governance`, `dc-first-pick-priority`, `shadow-pick-ledger-governance`
+- **Dec 2 Dallas TX03/TX77 Bridge & Evidence (`v2.6.0`):** Segment 3 pivot replaces Virtual Locations with `TXK7` / `DA KIT` (`4d` kit LT, up to `2` split deliveries `TX3K+TXK7`, `TAKTC` reservation hook); Snowflake 1,841-SKU audit proves `98.11%` MRO vs `1.89%` Kit (`~52:1`) and `-17.84 pts` Line OTIF / `-3.67 pts` In-Full drop (`$3.61M` TX03 cascade, `880` High/Critical risk SKUs); `x_DC_Pick_Priority` (`TX03` `0-9` First-Pick before `TX77` `A-Z`, excluding `851/916/920/923/999/500-502`) & `x_FM_MC` (`GAP-05` mandatory UOM/child bins + `GAP-15` HTTP `400` overpick guard + `CB-01..06` / `LL01` red-line).
+- **Dual-Speed Cyber-Physical Pathways & M365 Tiering (`v2.5.0` / `v0.30.0`):** `CyberPhysicalPathwayRouter` classifies committed mutations and sensory floor scans across Reflexive Fast Path, Governed Owner Path, Analytical Export Path (`V10-DAT-003`), and M365 Human Escalation Tiers (`IMMEDIATE_CARD >= 0.85`, `SHIFT_DIGEST 0.65..0.85`, `LOG_ONLY < 0.65`), with closed-loop auto-closure on `RECEIPT_SCAN` / `PICK_COMPLETE_KNOCKOFF` and hybrid push+cursor outbox relay (`/api/v1/osq/outbox` -> `/api/v1/bus/relay`).
+- **Current-State 9-Step Kitting Slide SOP (James Miller):**
   1. Start at Quote
   2. Convert Using Floor Plan
   3. Set Parent Quantity
@@ -275,4 +277,4 @@ simulate         --map MAP.md --out OUT               # 12
   7. Save/Reopen & Add Unit Number
   8. Daily ZSTOCK Review (**Golden Rule:** *Do NOT change future kits solely because stock looks short today*)
   9. Outbound Print Validation
-- **SupplyWorks Code Discovery Targets (Jeff McGraw):** SAP integrations, ATP calculations, CO09 access logic, ZSTOCK reports, Kit setup routines, Plant assignment logic, Flex/peel logic, Shipment matching logic, Customer notification workflows.
+- **SupplyWorks Code Discovery Targets (Jeff McGraw):** SAP integrations, ATP calculations, CO09 access logic, ZSTOCK reports, Kit setup routines, Plant assignment logic, Flex/peel logic, Shipment matching logic, Customer notification workflows, Hybrid Outbox Relay (`/api/v1/osq/outbox` -> `/api/v1/bus/relay`), and Stockopoly `ENU_METER_WORLD_V1` + Rust RFID auto-closure reuptake.
