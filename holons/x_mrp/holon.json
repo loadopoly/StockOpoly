@@ -1,0 +1,56 @@
+{
+  "holon": {
+    "id": "x_mrp",
+    "name": "x_MRP - Material Planning, Readiness Twin, Pipeline Revenue and QUIPU Mesh",
+    "version": "2.1.0",
+    "previousVersion": "2.0.0",
+    "description": "Material requirements planning for the Holon Hub. Net requirements, lot sizing and MOQ order rhythm on the Hub data; a readiness twin for production schedules (scenarios, approval gates, excess and expiry); pipeline demand with constrained and unconstrained revenue; and a QUIPU mesh link (located-reader answers, simulation epochs, training records, live or offline snapshot). Multi-organisation: one workspace per organisation, site or project. Single-file HTML surfaces, no server needed.",
+    "skill": "SKILL.md",
+    "descriptor": "x_mrp.yaml",
+    "entrypoint": "HolonHub_MRP.html",
+    "runtime": "Single-file HTML (current Chrome, Edge, Firefox or Safari); holon/x_mrp_quipu.py is python>=3.9 stdlib only",
+    "axis": "time"
+  },
+  "surfaces": [
+    { "file": "HolonHub_MRP.html", "role": "Hub module with the sample workspace", "edition": "hub" },
+    { "file": "HolonHub_MRP_lite.html", "role": "Hub module without the sample (Embedded Kernel)", "edition": "hub" },
+    { "file": "Case_Study_Workbench.html", "role": "Interview edition: case questions, CS_1 / CS_2 seed-9 baselines, DEFAULT raw runs with SCB Insight", "edition": "interview" }
+  ],
+  "hubModule": "hub_module_mrp.json",
+  "capabilities": [
+    { "id": "mrp.net-requirements", "description": "Gross to net with safety stock, low-level codes and BOM explosion; LFL / EOQ / MINMAX raised to MOQ." },
+    { "id": "mrp.readiness-twin", "description": "Reservation engine (first come first served by need date: stock first-expiry-first-out, open POs at promise + release, pull-in or planned order), schedule scenarios, approval gates, time potentials." },
+    { "id": "mrp.excess-obsolescence-expiry", "description": "Expired, expiring before use, excess, no demand, blocked and quarantine stock by lot." },
+    { "id": "mrp.demand-monetization", "description": "Pipeline opportunities with constrained (slot) and unconstrained monthly revenue, award probability, suites." },
+    { "id": "mrp.governed-actions", "description": "Twin loop: stages process_studio.propose/1 on QUIPU. Never authorises or executes." },
+    { "id": "mrp.quipu-mesh", "description": "Mesh tab: connects to QUIPU on open, falls back to the last snapshot when unreachable, reads the Nonlinear Located SLM's answers, runs simulation epochs against the stated answers, sends opt-in derived training records as source x-mrp." }
+  ],
+  "quipu": {
+    "source": "x-mrp",
+    "profile": { "kind": "material_planning", "axis": "brain", "sibling": "supply-chain-brain" },
+    "minVersion": "0.76.0",
+    "simulation": { "hub": "x-mrp", "workbench": "case-mrp" },
+    "reads": ["GET /health", "GET /api/v1/deepmap/epochs/state?sim=", "GET /guidance?source=x-mrp", "GET /deepmap", "GET /relational", "POST /epoch/propose", "POST /slm {located}"],
+    "signedWrites": ["POST /epoch/verify", "POST /observe", "POST /feedback", "POST /api/process_studio/propose"],
+    "edgeKey": "typed into the page per session; never stored, embedded or exported",
+    "dataLeavingThePage": "derived only (counts, settings, seed, costs) and only with the send switch on; never rows, names or file contents",
+    "offline": "last live snapshot kept in the browser and carried in a saved copy of the page; retries every 60 s",
+    "operatorSetup": "docs/QUIPU_INTEGRATION.md",
+    "check": "holon/x_mrp_quipu.py check"
+  },
+  "interfaces": {
+    "holonCore": { "version": "1.1.0", "appId": "mrp", "dataFile": "mrp_data.json", "indexFile": "hub_index_mrp.json" },
+    "broadcastMesh": { "channel": "x_holonhub_live_v2", "envelope": "holon-event" },
+    "http": { "baseDefault": "http://127.0.0.1:8900", "endpoints": ["GET /api/v1/osq/inventory/time-phased?dc=", "POST /api/v1/osq/stockopoly/slot-lookup"] },
+    "quipu": "see quipu"
+  },
+  "dependencies": {
+    "required": [],
+    "optional": ["QUIPU >= 0.76.0 (PoodlesOfWar/QUIPU)", "HubCore air-lock (holons/x_hubcore)", "x_OSQ HolonHubLive :8900 (holons/x_osq)", "Supply Chain Brain skill gateway (loadopoly/Supply-Chain-Brain)", "x-deepmap-ops (loadopoly/Perceptopoly holons/x_deepmap/ops)"]
+  },
+  "governance": {
+    "invariance7": "x_MRP cannot mint its QUIPU key, add itself to the edge grant or widen an origin; those are the operator's acts (docs/QUIPU_INTEGRATION.md).",
+    "humanApproval": "Mesh answers are proposals; a person presses Apply. Twin-loop actions are staged only.",
+    "baselines": "CS_1 and CS_2 in the workbench are fixed seed-9 baselines; nothing from the mesh changes them without Apply."
+  }
+}
