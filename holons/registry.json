@@ -13,6 +13,16 @@
       "axis": "space"
     },
     {
+      "holon_id": "x_mrp",
+      "name": "x_MRP - Material Planning, Readiness Twin, Pipeline and QUIPU Mesh",
+      "hostRepo": "loadopoly/StockOpoly",
+      "path": "holons/x_mrp",
+      "manifest": "holons/x_mrp/holon.json",
+      "surfaces": ["HolonHub_MRP.html", "HolonHub_MRP_lite.html", "Case_Study_Workbench.html"],
+      "axis": "time",
+      "quipuSource": "x-mrp"
+    },
+    {
       "holon_id": "x_hubcore",
       "name": "HubCore kernel services (air-lock, bus, data plane, marketplace)",
       "hostRepo": "loadopoly/StockOpoly",

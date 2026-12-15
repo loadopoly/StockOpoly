@@ -6,6 +6,7 @@ Holon-related work for the Loadopoly Holon Hub lives here.
 |---|---|
 | `registry.json` | Registry of holons (this repo and external). Served by `GET /api/holons`, shown in the **Holon Desk** tab. |
 | `x_osq/` | x_OSQ holon: manifest, skills, `holon/` runtime scripts, `docs/ARCHITECTURE.md`, and the `x_OSQ.html`, `x_CRM.html`, `OSQ.html` surfaces. |
+| `x_mrp/` | x_MRP holon: manifest, skill, `x_mrp.yaml`, the `HolonHub_MRP.html`, `HolonHub_MRP_lite.html` and `Case_Study_Workbench.html` surfaces, `holon/x_mrp_quipu.py` (QUIPU check and operator steps) and `docs/QUIPU_INTEGRATION.md`. |
 | `x_hubcore/` | HubCore kernel services (`services/hubcore`, `services/osq`, `services/marketplace`) and `HUBCORE_INSTRUCTIONS.md`. |
 | `hub/` | Hub manifests (`hub_modules.json`, `hub_org.json`, `schemas/`), live-network launchers and `Hub_v10.html`. |
 

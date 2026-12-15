@@ -1,0 +1,134 @@
+{
+  "manifestVersion": 2,
+  "moduleId": "x_mrp",
+  "name": "x_MRP — material planning, readiness twin and pipeline",
+  "version": "2.1.0",
+  "entrypoint": "HolonHub_MRP.html",
+  "chainId": "plan",
+  "capabilities": [
+    "dashboard",
+    "data.read",
+    "data.export",
+    "comms",
+    "ask",
+    "observer.read",
+    "observer.feedback"
+  ],
+  "endpointRef": "mrpTwin",
+  "enabled": true,
+  "dataContracts": [
+    {
+      "name": "entities",
+      "entities": [
+        "items",
+        "lots",
+        "supply",
+        "demand",
+        "slots",
+        "customers",
+        "priceBook"
+      ],
+      "required": {
+        "items": [
+          "item"
+        ],
+        "lots": [
+          "item",
+          "site",
+          "qtyAvailable"
+        ],
+        "supply": [
+          "doc",
+          "item",
+          "site",
+          "qty"
+        ],
+        "demand": [
+          "order",
+          "item",
+          "date",
+          "qty"
+        ],
+        "slots": [
+          "name",
+          "start"
+        ],
+        "customers": [
+          "customer",
+          "rank"
+        ],
+        "priceBook": [
+          "pattern",
+          "price"
+        ]
+      }
+    },
+    {
+      "name": "sources",
+      "formats": [
+        "xlsx",
+        "xls",
+        "csv",
+        "tsv",
+        "json",
+        "pdf",
+        "txt"
+      ],
+      "connectors": [
+        "rest",
+        "odata",
+        "postgrest",
+        "csv-url"
+      ]
+    },
+    {
+      "name": "workspace",
+      "format": "holon-hub-mrp-workspace/2"
+    },
+    {
+      "name": "stage",
+      "schema": "process_studio.propose/1",
+      "tool": "hub.body_directive"
+    },
+    {
+      "name": "holon-core",
+      "version": "1.1.0",
+      "appId": "mrp",
+      "file": "mrp_data.json",
+      "index": "hub_index_mrp.json",
+      "publishes": [
+        "plan.released",
+        "shortage.detected",
+        "presence.online"
+      ],
+      "consumes": [
+        "bom.updated",
+        "safetystock.updated",
+        "partmaster.updated",
+        "catalog.updated"
+      ]
+    },
+    {
+      "name": "holonhub-live",
+      "channel": "x_holonhub_live_v2",
+      "publishes": [
+        "mrp.plan.released",
+        "mrp.shortage.detected",
+        "mrp.presence.online"
+      ],
+      "consumes": [
+        "stockopoly.slot.*",
+        "ui-hint"
+      ],
+      "http": [
+        "/api/v1/osq/inventory/time-phased",
+        "/api/v1/osq/stockopoly/slot-lookup"
+      ]
+    }
+  ],
+  "permissions": [],
+  "integrity": {
+    "sha256": "177a3e22d4fc995ce8adfef5188611e6d85f0a3d204a158296964590b67657fe",
+    "signatureRef": ""
+  }
+}

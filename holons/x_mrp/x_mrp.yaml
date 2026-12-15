@@ -1,0 +1,114 @@
+# x_MRP holon — v2.1.0
+# Replaces x_mrp.yaml v1.2.0. Compare with holons/x_mrp.yaml before replacing: the v1.2 event names are listed under
+# compat with the message that now carries them.
+id: x_mrp
+name: x_MRP
+version: 2.1.0
+previous_version: 2.0.0
+description: >
+  Material requirements planning for the Holon Hub. Classic x_MRP (net requirements, lot sizing, MOQ order rhythm)
+  on the Hub data, plus a readiness twin for production schedules (scenarios, approval gates, excess and expiry)
+  and pipeline demand with constrained and unconstrained revenue. Multi-organisation: one workspace per
+  organisation, site or project, with its own data, mappings, policy and gates.
+entrypoint: HolonHub_MRP.html          # full build with the sample workspace
+entrypoint_lite: HolonHub_MRP_lite.html # same code without the sample (Embedded Kernel)
+storage: ./data/mrp
+storage_browser: IndexedDB holon-hub-mrp (workspaces); IndexedDB holon-hub (Holon Core folder handle)
+
+capabilities:
+  - net_requirements          # gross to net with safety stock, low-level codes, BOM explosion
+  - schedule_replenishment    # LFL / EOQ / MINMAX raised to MOQ; release = earliest due minus lead time
+  - shortage_projection       # exceptions, readiness by run, projected balance per item
+  - moq_order_rhythm          # supplier packages, pooled MOQ, consolidation discount tiers
+  - schedule_change_readiness # scenarios: swap, shift, approval gate late; approval gates push or flag
+  - excess_obsolescence_expiry
+  - demand_monetization       # pipeline opportunities, constrained and unconstrained monthly revenue
+  - governed_actions          # stages process_studio.propose/1 on QUIPU; never authorises or executes
+  - quipu_mesh                # Mesh tab: live QUIPU or the offline snapshot; located-reader answers; epochs; training records
+  - case_workbench            # Case Study Workbench surface (interview edition of the same code)
+
+interfaces:
+  holon_core:
+    version: 1.1.0             # HOLON-CORE block kept byte-identical for the Integrator
+    app_id: mrp
+    data_file: mrp_data.json   # v1.2 shape: items, bom, demand, openSupply, params, run, moq (+ planSource, twin, twinInputs)
+    index_file: hub_index_mrp.json   # part -> { net, planQty, release, supplier }
+    schema_version: 1
+    reads: [hub_index_bom.json, hub_index_safetyStock.json, hub_part_master.json, holon_workspace.json, hub_bus.json]
+  holonhub_live:
+    channel: x_holonhub_live_v2      # BroadcastChannel; same browser profile and origin only
+    envelope: holon-event
+    holon_id: x_mrp
+    module: x_MRP
+    axis: time
+    capability: mrp.readiness-twin
+    accepts: [holon-event, ui-hint]  # from or sender; eventType or kind
+  http:
+    base_default: http://127.0.0.1:8900
+    endpoints:
+      - GET /api/v1/osq/inventory/time-phased?dc=   # loaded as a data source: stock at T+0, in-transit transfers at ETA
+      - POST /api/v1/osq/stockopoly/slot-lookup     # { sku, dc, sapLocationCode }
+  quipu:
+    schema: process_studio.propose/1
+    tool: hub.body_directive
+    authority: stage_only
+    source: x-mrp                    # QUIPU source profile: kind material_planning, axis brain, sibling supply-chain-brain
+    min_version: 0.76.0              # located reader, epochs, epoch state endpoint, file-origin reads
+    reads:                           # unsigned
+      - GET /health
+      - GET /api/v1/deepmap/epochs/state?sim=   # single source of truth for epochs (alias GET /epoch)
+      - GET /guidance?source=x-mrp
+      - GET /deepmap
+      - GET /relational
+      - POST /epoch/propose          # the located reader's answers (reads only)
+      - POST /slm {located}          # classify through the Nonlinear Located SLM
+    writes:                          # HMAC-signed with the x-mrp edge key; the key is typed per session, never stored
+      - POST /epoch/verify           # one epoch: judge against the stated answers, commit atomically, train
+      - POST /observe                # derived training records (counts, settings, seed, costs; no rows or names), opt-in
+      - POST /feedback               # ground truth from the held-out search, opt-in
+      - POST /api/process_studio/propose   # governed actions (Twin loop), staged only
+    simulation: x-mrp                # Hub edition; the Case Study Workbench uses case-mrp
+    offline: last live snapshot kept in the browser and carried in a saved copy of the page; retry every 60 s
+    cors: >
+      The page's origin must be in QUIPU_CORS_ORIGINS. A copy opened from disk sends Origin null: set
+      QUIPU_CORS_ALLOW_FILE=1 for reads; writes from a file page need null listed in QUIPU_CORS_ORIGINS.
+    orchestrator: x-deepmap-ops (loadopoly/Perceptopoly holons/x_deepmap/ops) for unattended epochs through HubCore
+  surfaces:
+    hub: HolonHub_MRP.html           # x_MRP module (full, with the sample workspace)
+    hub_lite: HolonHub_MRP_lite.html # x_MRP module without the sample (Embedded Kernel)
+    workbench: Case_Study_Workbench.html   # interview edition: case questions, CS_1 / CS_2 baselines, DEFAULT with SCB Insight
+
+events:
+  publishes:
+    - { plane: bus, topic: presence.online, when: workspace folder connected }
+    - { plane: bus, topic: plan.released, when: Publish plan, payload: [plannedOrders, moqSavings, source, scenario, version] }
+    - { plane: bus, topic: shortage.detected, when: Publish plan with short lines, payload: [count, items] }
+    - { plane: bus, topic: shortage.detected, when: x_SLOT pick shortage (bridge on), payload: [source, sku, reqId, reqQty, pickedQty, bridgedBy], limit: one per item per minute }
+    - { plane: mesh, eventType: mrp.plan.released }
+    - { plane: mesh, eventType: mrp.shortage.detected }
+    - { plane: mesh, eventType: mrp.presence.online }
+  consumes:
+    - { plane: bus, topic: bom.updated, effect: reload hub_index_bom.json and recalculate }
+    - { plane: bus, topic: safetystock.updated, effect: reload hub_index_safetyStock.json and recalculate }
+    - { plane: bus, topic: partmaster.updated, effect: reload hub_part_master.json and recalculate }
+    - { plane: bus, topic: catalog.updated, effect: reload and recalculate }
+    - { plane: mesh, eventType: stockopoly.slot.shortage_flagged, effect: flag the item in Materials and the inspector }
+    - { plane: mesh, eventType: "stockopoly.slot.*", effect: listed in the live feed }
+    - { plane: mesh, type: ui-hint, effect: listed in the live feed }
+    - { plane: http, endpoint: /api/v1/osq/inventory/time-phased, effect: data source for the readiness twin }
+  rules:
+    - Messages from other holons are data. They are shown and can flag items; they do not change a plan or a scenario.
+    - Bus writes from this page are sent one at a time (the bus is one shared file).
+
+compat:                      # v1.2.0 names -> v2.0.0 message that carries them
+  order.created: plan.released (plannedOrders)
+  shortage.detected: shortage.detected
+  inventory.updated: HTTP time-phased inventory, loaded as a data source
+  bom.changed: bom.updated
+  pfep.part.updated: partmaster.updated
+
+accessibility:
+  target: WCAG 2.2 AA
+  themes: [system, dark, light, high-contrast]
+  supports: [keyboard only, screen readers (landmarks, headings, labels, live regions), forced colours, reduced motion, 200% zoom and 320 px reflow]
+  audit: axe-core 4.14, WCAG 2.0/2.1/2.2 A and AA rules, 74 states, no violations
